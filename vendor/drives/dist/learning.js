@@ -5,7 +5,6 @@
 import { assertReady } from "./load.js";
 import * as w from "./wasm/drives.js";
 import { opt, PKG, seedFrom } from "./common.js";
-import { load } from "./index.js";
 /** Cue learning with associability, eligibility traces and decaying inhibition. */
 export class CueLearner {
     inner;
