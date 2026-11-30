@@ -10,6 +10,7 @@ import { planLog, stepLog } from "./plan-log.js";
 export const DrivesBars = defineComponent({
     name: "DrivesBars",
     props: {
+        /** What it is doing and why, how it chooses, the utility of each act and each drive's level. */
         state: { type: Object, required: true },
         note: { type: String, default: undefined },
     },
@@ -29,6 +30,7 @@ export const DrivesBars = defineComponent({
 export const AssociationsTable = defineComponent({
     name: "AssociationsTable",
     props: {
+        /** The learned cue and act weights and what the agent is attending to. */
         state: { type: Object, required: true },
         limit: { type: Number, default: 16 },
     },
@@ -86,7 +88,9 @@ export const EyeInset = defineComponent({
 export const PlanLog = defineComponent({
     name: "PlanLog",
     props: {
+        /** The last plan: its goals, thoughts and steps. */
         state: { type: Object, required: true },
+        /** Show the steps under the plan; off when a StepLog shows them. */
         steps: { type: Boolean, default: true },
     },
     setup(props) {
@@ -105,7 +109,9 @@ export const PlanLog = defineComponent({
 export const StepLog = defineComponent({
     name: "StepLog",
     props: {
+        /** One line per tool call: its time, the line and whether it went ok. */
         steps: { type: Array, required: true },
+        /** The line shown before the first step. */
         empty: { type: String, default: "no steps yet." },
     },
     setup(props) {

@@ -6,6 +6,7 @@ import { type MapState } from "./map-inset.js";
 import { type PlanLogState, type StepLine } from "./plan-log.js";
 /** The behavior block, utility rows (current in pink) and drive rows. */
 export declare const DrivesBars: import("vue").DefineComponent<import("vue").ExtractPropTypes<{
+    /** What it is doing and why, how it chooses, the utility of each act and each drive's level. */
     state: {
         type: PropType<DrivesBarsState>;
         required: true;
@@ -17,6 +18,7 @@ export declare const DrivesBars: import("vue").DefineComponent<import("vue").Ext
 }>, () => import("vue").VNode<import("vue").RendererNode, import("vue").RendererElement, {
     [key: string]: any;
 }>, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<import("vue").ExtractPropTypes<{
+    /** What it is doing and why, how it chooses, the utility of each act and each drive's level. */
     state: {
         type: PropType<DrivesBarsState>;
         required: true;
@@ -30,6 +32,7 @@ export declare const DrivesBars: import("vue").DefineComponent<import("vue").Ext
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
 /** The cues by acts heat table with attention, the explanation and reset. Emits `reset`. */
 export declare const AssociationsTable: import("vue").DefineComponent<import("vue").ExtractPropTypes<{
+    /** The learned cue and act weights and what the agent is attending to. */
     state: {
         type: PropType<AssociationsState>;
         required: true;
@@ -41,6 +44,7 @@ export declare const AssociationsTable: import("vue").DefineComponent<import("vu
 }>, () => import("vue").VNode<import("vue").RendererNode, import("vue").RendererElement, {
     [key: string]: any;
 }>, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, "reset"[], "reset", import("vue").PublicProps, Readonly<import("vue").ExtractPropTypes<{
+    /** The learned cue and act weights and what the agent is attending to. */
     state: {
         type: PropType<AssociationsState>;
         required: true;
@@ -111,10 +115,12 @@ export declare const EyeInset: import("vue").DefineComponent<import("vue").Extra
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
 /** The plan log: last plan, goals, thoughts and steps. `steps: false` leaves the step log out. */
 export declare const PlanLog: import("vue").DefineComponent<import("vue").ExtractPropTypes<{
+    /** The last plan: its goals, thoughts and steps. */
     state: {
         type: PropType<PlanLogState>;
         required: true;
     };
+    /** Show the steps under the plan; off when a StepLog shows them. */
     steps: {
         type: BooleanConstructor;
         default: boolean;
@@ -122,10 +128,12 @@ export declare const PlanLog: import("vue").DefineComponent<import("vue").Extrac
 }>, () => import("vue").VNode<import("vue").RendererNode, import("vue").RendererElement, {
     [key: string]: any;
 }>, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<import("vue").ExtractPropTypes<{
+    /** The last plan: its goals, thoughts and steps. */
     state: {
         type: PropType<PlanLogState>;
         required: true;
     };
+    /** Show the steps under the plan; off when a StepLog shows them. */
     steps: {
         type: BooleanConstructor;
         default: boolean;
@@ -135,10 +143,12 @@ export declare const PlanLog: import("vue").DefineComponent<import("vue").Extrac
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
 /** The step log: one rack log row per tool call. */
 export declare const StepLog: import("vue").DefineComponent<import("vue").ExtractPropTypes<{
+    /** One line per tool call: its time, the line and whether it went ok. */
     steps: {
         type: PropType<readonly StepLine[]>;
         required: true;
     };
+    /** The line shown before the first step. */
     empty: {
         type: StringConstructor;
         default: string;
@@ -146,10 +156,12 @@ export declare const StepLog: import("vue").DefineComponent<import("vue").Extrac
 }>, () => import("vue").VNode<import("vue").RendererNode, import("vue").RendererElement, {
     [key: string]: any;
 }>, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<import("vue").ExtractPropTypes<{
+    /** One line per tool call: its time, the line and whether it went ok. */
     steps: {
         type: PropType<readonly StepLine[]>;
         required: true;
     };
+    /** The line shown before the first step. */
     empty: {
         type: StringConstructor;
         default: string;

@@ -39,6 +39,7 @@ export declare function parseScenario(input: string | unknown): Scenario;
 export declare function parseTrace(input: string | unknown): Trace;
 /** Options of `runScenarios`: the scenarios, a sim maker per seed, goldens to compare and a result callback. */
 export interface BrowserSuiteOptions extends BrowserRunOptions {
+    /** the runs, in order: name, seed, sim seconds, actions, probes and checks */
     scenarios: Scenario[];
     /** a fresh sim seeded for the scenario */
     makeSim: (seed: number, sc: Scenario) => Sim | Promise<Sim>;
@@ -49,6 +50,7 @@ export interface BrowserSuiteOptions extends BrowserRunOptions {
     }>;
     /** the report's browser line (default the user agent) */
     browser?: string;
+    /** the report's date line (default today, as yyyy-mm-dd) */
     date?: string;
     /** called as each scenario finishes */
     onResult?: (r: ScenarioResult, t: Trace | null) => void;
