@@ -61,7 +61,7 @@
     "tunables": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/tunables",
-      "commit": "62e154364b84d6ebd23b7bd03b88aaaee295a27a",
+      "commit": "ffa9e66d80b5b38d65073150d5cae30e8f31473e",
       "version": "0.1.2",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -78,7 +78,7 @@
     "senses": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/senses",
-      "commit": "62e154364b84d6ebd23b7bd03b88aaaee295a27a",
+      "commit": "ffa9e66d80b5b38d65073150d5cae30e8f31473e",
       "version": "0.1.3",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -107,7 +107,7 @@
     "drives": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/drives",
-      "commit": "62e154364b84d6ebd23b7bd03b88aaaee295a27a",
+      "commit": "ffa9e66d80b5b38d65073150d5cae30e8f31473e",
       "version": "0.1.3",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -136,7 +136,7 @@
     "scenario": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/scenario",
-      "commit": "62e154364b84d6ebd23b7bd03b88aaaee295a27a",
+      "commit": "ffa9e66d80b5b38d65073150d5cae30e8f31473e",
       "version": "0.2.3",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -170,7 +170,7 @@
     "cameras": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/cameras",
-      "commit": "62e154364b84d6ebd23b7bd03b88aaaee295a27a",
+      "commit": "ffa9e66d80b5b38d65073150d5cae30e8f31473e",
       "version": "0.1.3",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -185,11 +185,11 @@
     "weights": {
       "repo": "hackbuild/hackbuild-browser-ai",
       "path": "packages/weights",
-      "commit": "be5cb052c3c998313d9bf30b01165f70a6ddfa7d",
+      "commit": "6f500080db998b36decb9b4c0831dd0fbd0bef3c",
       "version": "0.1.3",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
-        "README.md": "f316de269e90bbf251bf74fd07550be55e87fc6a68479ea9a6ed4d827921c6a3",
+        "README.md": "191e6ea2c11326852fb16faba36035d8a6773b803cd261e1c0d3ee7cba331c1c",
         "dist/backends.d.ts": "5a1524fb0712b093848a8c901fbe1a91e2e78512c5a0be250364d42511813926",
         "dist/backends.js": "d3d35b67100a4f6b6fb98a02ed74b5c7737d9a8ccbd2acee21eeb0a0ddd70786",
         "dist/index.d.ts": "f8da43fb7f6fd3ddd7ea23d974857898e4a29973e0a9e5d312f3b7d75595b313",
@@ -207,8 +207,8 @@
     "agents-views": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/agents-views",
-      "commit": "62e154364b84d6ebd23b7bd03b88aaaee295a27a",
-      "version": "0.2.4",
+      "commit": "ffa9e66d80b5b38d65073150d5cae30e8f31473e",
+      "version": "0.2.5",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
         "README.md": "ad0eef932818fa95bf52248e1616a15fb67f06aa5ed5d4b2f898d81422af83da",
@@ -235,8 +235,8 @@
         "dist/yard.d.ts": "7508534c95be9bb6802ea847bc3d2ee075febf1d14a5cdecfd0cff94723b462b",
         "dist/yard.js": "2a3698de4753c7a0885f78daa4f228ca9a59f204d261267001156922ad296118",
         "dist/yard/scope.d.ts": "7629e911f937176b76570d67358d6836b546fbf632f7a837eb94435c42258bd8",
-        "dist/yard/scope.js": "d6aaf03b341ebede1d5a4e3fb8cfb966ad4219cd8f054d1aec44b0fa16ba9ac9",
-        "package.json": "f291bd944c17057854899a8acae1cca0b11ea195e64a82df0c37262151a984e0"
+        "dist/yard/scope.js": "626cffb69a16f0d304ccaba1b2f2fe883b75ac20ed141decdff8c8d38e46abd5",
+        "package.json": "791994b417535ae11128a33ea80c49fc1d1f4e7a2f8e17b0fc933f52ad55a837"
       }
     }
   }

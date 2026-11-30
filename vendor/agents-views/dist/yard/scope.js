@@ -1567,6 +1567,7 @@ function sense(t) {
     if (o.id === 'ball' && ball.held) vis = false;
     if (brain.cur === 'sleep' && dog.posture.down > 0.7 && (!ON('L.sleep') || brain.stage === 'nrem' || brain.stage === 'rem')) vis = false;
     const p = percepts[o.id] || (percepts[o.id] = { id: o.id, seen: -1e9, pos: V3(), vis: false, sal: 0, kind: o.kind || o.id, net: 0 });
+    p.frame = t;
     // read only tap: a sense event when something comes into view after 3 s out of it
     if (vis && !p.vis && t - p.seen > 3) p.ev = EV.emit({ agent: 'dog', kind: 'sense', sense: 'eye', text: (p.seen > -1e8 ? 'saw ' : 'first saw ') + (o.id === 'you' ? 'moheeb' : o.id.replace(/\d+$/, '')) + ' at ' + dist.toFixed(1) + ' m' });
     p.vis = vis; p.obj = o.obj; p.dist = dist; p.speed = speed;
@@ -1578,6 +1579,8 @@ function sense(t) {
     p.net = Math.max(0, p.net - 0.02);
   }
   for (const k in percepts) if (k.startsWith('treat') && !treats[+k.slice(5)]) delete percepts[k];
+  // a thing gone from the scene this frame (the human out the gate, a hidden squirrel) is no longer in view
+  for (const k in percepts) { const p = percepts[k]; if (p.frame !== t && p.vis) { p.vis = false; p.sal = 0; } }
 }
 // remembered position: errors grow with time but stay near the target (Fiset 2003)
 function memPos(p) { const age = Math.max(0, now - p.seen); return p.err ? p.pos.clone().addScaledVector(p.err, 0.25 * Math.sqrt(age / 60)) : p.pos.clone(); }
@@ -3071,7 +3074,18 @@ function handPos(out = V3()) { return HUM.hand ? HUM.hand.getWorldPosition(out) 
 const TASK_LAYERS = { get_ball: ['kneel'], pet: ['kneel', 'crouch'], feed: ['kneel'] };
 // read only tap: where the next task comes from (rule, routine, mind, you), set by the caller
 let humSrcNext = null;
+// back through the gate early: a task or a treat while he is out ends the errand, so the dog's
+// senses and the minds panel see him again and the dog greets him for the time he was gone
+function humBack() {
+  if (!HUM.away) return;
+  const T = HUM.task, hours = T && T.name === 'errand' ? T.args.hours * Math.min(1, (now - HUM.awayT0) / Math.max(HUM.awayDur, 1e-3)) : 0.5;
+  HUM.away = false; HUM.root.visible = true;
+  brain.reunion(hours);
+  // a treat leaves the errand running: it goes on from the walk back to his seat
+  if (T && T.name === 'errand') T.s = 'back';
+}
 function startTask(name, args = {}, why = '') {
+  if (name !== 'errand') humBack();
   const src = humSrcNext || (args.user ? 'you' : 'task'); humSrcNext = null;
   if (src === 'rule') HUM.lastPlan = { at: now, rule: why, choice: name };
   HUM.taskEv = EV.emit({ agent: 'human', kind: 'act', text: name.replace('_', ' ') + (why ? ', ' + why : ''), cause: src === 'rule' && /dog/.test(why) ? brain.evAct || null : src === 'mind' ? HUM.mindEv || null : null });
@@ -3548,7 +3562,8 @@ DO: one of ${HUM_DO.join(', ')}`;
     vlmLog({ t: callT, who: 'human', kind: 'think', prompt, text: txt, ms: r.ms, tokens: r.tokens, ok: true });
     HUM.mindEv = EV.emit({ agent: 'human', kind: 'model', text: 'his mind replied in ' + (r.ms / 1000).toFixed(1) + ' s: ' + txt.replace(/\s+/g, ' ').slice(0, 90) });
     humSrcNext = 'mind';
-    const say = ((txt.match(/SAY:\s*(.+)/i) || [])[1] || txt.split('\n')[0] || '').replace(/^["']|["']$/g, '').replace(new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']', 'g'), ',').trim();
+    // only a SAY line is spoken: a small model that answers in the dog's SAW, THOUGHT or GOAL shape says nothing
+    const say = ((txt.match(/^\s*SAY:\s*(.+)$/im) || [])[1] || '').replace(/^["']|["']$/g, '').replace(new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']', 'g'), ',').trim();
     const doL = ((txt.match(/DO:\s*(.+)/i) || [])[1] || '').toLowerCase();
     if (vlm.last) vlm.last.plan = { say, do: doL };
     $('humMind').textContent = 'say: ' + say + '\ndo: ' + (doL || '?') + '  (' + (r.ms / 1000).toFixed(1) + ' s)';
@@ -3612,6 +3627,7 @@ function throwBall(to) {
   startTask('throw', { to, user: true }, 'you asked him to throw');
 }
 function tossTreat(noReward) {
+  humBack();
   if (!noReward) brain.reward(ON('L.learn') ? 0.5 : 1, 'treat');
   const near = dist2(dog.pos, YOU) < 1.6;
   if (near && !noReward) { brain.d.hunger = clamp(brain.d.hunger - 0.08, 0, 1); brain.say('crunch, thank you', 1.6); return; }
