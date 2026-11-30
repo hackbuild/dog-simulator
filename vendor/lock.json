@@ -5,7 +5,7 @@
     "gait": {
       "repo": "hackbuild/hackbuild-motion",
       "path": "packages/gait",
-      "commit": "1c001914c122f54793e4b35becca1f861f743eca",
+      "commit": "685b9bec3883feca7287868961dbade795b1817b",
       "version": "0.1.3",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -30,7 +30,7 @@
     "motion-net": {
       "repo": "hackbuild/hackbuild-motion",
       "path": "packages/motion-net",
-      "commit": "1c001914c122f54793e4b35becca1f861f743eca",
+      "commit": "685b9bec3883feca7287868961dbade795b1817b",
       "version": "0.2.4",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -71,7 +71,7 @@
     "tunables": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/tunables",
-      "commit": "68449e9adf219379f2bff71c1831d5d819614736",
+      "commit": "51e7256175b65830480199f900e3a6f43ff99776",
       "version": "0.1.2",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -88,7 +88,7 @@
     "senses": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/senses",
-      "commit": "68449e9adf219379f2bff71c1831d5d819614736",
+      "commit": "51e7256175b65830480199f900e3a6f43ff99776",
       "version": "0.1.4",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -127,7 +127,7 @@
     "drives": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/drives",
-      "commit": "68449e9adf219379f2bff71c1831d5d819614736",
+      "commit": "51e7256175b65830480199f900e3a6f43ff99776",
       "version": "0.1.4",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -168,7 +168,7 @@
     "scenario": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/scenario",
-      "commit": "68449e9adf219379f2bff71c1831d5d819614736",
+      "commit": "51e7256175b65830480199f900e3a6f43ff99776",
       "version": "0.2.3",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -202,7 +202,7 @@
     "cameras": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/cameras",
-      "commit": "68449e9adf219379f2bff71c1831d5d819614736",
+      "commit": "51e7256175b65830480199f900e3a6f43ff99776",
       "version": "0.1.3",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -217,7 +217,7 @@
     "weights": {
       "repo": "hackbuild/hackbuild-browser-ai",
       "path": "packages/weights",
-      "commit": "600f0a6bdadb0ad53c5ae4733bf9f53c712197bd",
+      "commit": "26053af853635e0efe3987875d1203bf32a307d4",
       "version": "0.1.4",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
@@ -243,8 +243,8 @@
     "agents-views": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/agents-views",
-      "commit": "68449e9adf219379f2bff71c1831d5d819614736",
-      "version": "0.2.6",
+      "commit": "51e7256175b65830480199f900e3a6f43ff99776",
+      "version": "0.2.7",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
         "README.md": "0cd43904ff20af5f33c2e0a2c9c0082b6f495801f7e6c394aeeaaee79ffc63eb",
@@ -271,8 +271,8 @@
         "dist/yard.d.ts": "7508534c95be9bb6802ea847bc3d2ee075febf1d14a5cdecfd0cff94723b462b",
         "dist/yard.js": "2a3698de4753c7a0885f78daa4f228ca9a59f204d261267001156922ad296118",
         "dist/yard/scope.d.ts": "7629e911f937176b76570d67358d6836b546fbf632f7a837eb94435c42258bd8",
-        "dist/yard/scope.js": "feb9770d9ac4b91e3fa032ac9880de1e2db75c5ed750d7d32bf9320c3a71d380",
-        "package.json": "27c552fcb103369d814da417ff06588369f8fe658da4af813b84ce19194f21ab"
+        "dist/yard/scope.js": "e5f57406372e9dad5cb4fce74a62aa61fd7b4fcdca6d0bad979d3633d8fcdd75",
+        "package.json": "06d39e1e5f54891d09fcb06c74b862dba9bc80605f788b695060a934c473e8b3"
       }
     }
   }
