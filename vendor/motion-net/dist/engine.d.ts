@@ -1,4 +1,17 @@
-import type { Dims, Dtype, Weights } from "./weights.js";
+/**
+ * The engine that evaluates the network. `engineMain` drives the crate's
+ * plain C ABI (`mn_*`) over linear memory and talks to its owner through a
+ * port. The same function runs in a blob worker or in the page (see
+ * predictor.ts). The worker source is `engineMain` turned back into text,
+ * so the function reads nothing from this module's scope.
+ *
+ * Protocol, page to engine: "configure-network" (wasm bytes, dims, blob,
+ * tensor table), "infer" (requestId, input), "teardown".
+ * Engine to page: "network-configured", "network-configure-failed",
+ * "inference-done" (requestId, outputs, inferenceMs), "inference-failed"
+ * (requestId, message), "network-crashed" (message).
+ */
+import type { Dims, Dtype } from "./weights.js";
 /** Where the network runs: a blob worker or the page. */
 export type EngineMode = "worker" | "page";
 /** One evaluation of the network: 16 frames of output, the code and the time it took. */
@@ -18,7 +31,7 @@ interface TensorSlot {
     offset: number;
     count: number;
 }
-type EngineIn = {
+export type EngineIn = {
     kind: "configure-network";
     wasm: ArrayBuffer;
     dims: Dims;
@@ -31,7 +44,7 @@ type EngineIn = {
 } | {
     kind: "teardown";
 };
-type EngineOut = {
+export type EngineOut = {
     kind: "network-configured";
     inputLength: number;
 } | {
@@ -52,7 +65,7 @@ type EngineOut = {
     kind: "network-crashed";
     message: string;
 };
-interface Port {
+export interface Port {
     onmessage: ((ev: {
         data: EngineIn;
     }) => void) | null;
@@ -63,36 +76,4 @@ interface Port {
  * text, so it must not touch anything outside its own body.
  */
 export declare function engineMain(port: Port): void;
-/** Options of `Predictor.create`: worker choice, wasm source and worker start timeout. */
-export interface PredictorOptions {
-    /** "auto" tries a worker and falls back to the page; true insists on a worker; false runs in the page. */
-    worker?: boolean | "auto";
-    /** The wasm: a URL or bytes. Defaults to the base64 copy shipped in the package. */
-    wasm?: URL | string | ArrayBuffer | ArrayBufferView;
-    /** How long a worker may take to report ready before the page fallback takes over, ms. */
-    workerTimeoutMs?: number;
-}
-/** Evaluates the network, in a worker or in the page. */
-export declare class Predictor {
-    readonly mode: EngineMode;
-    private readonly waiting;
-    private nextId;
-    private channel;
-    private dead;
-    /** Why the worker was not used, when it was not. */
-    fallbackReason: string | null;
-    /** Raw input length the network takes; set by `create`. */
-    inputLength: number;
-    private constructor();
-    /** Runs one evaluation on a raw input of 339 values. */
-    predict(input: Float32Array): Promise<RawPrediction>;
-    dispose(): void;
-    /** @internal Rejects every pending run and every later one. */
-    fail(message: string): void;
-    /** @internal */
-    receive(m: EngineOut): void;
-    private rejectAll;
-    private shutdown;
-    static create(weights: Weights, opts?: PredictorOptions): Promise<Predictor>;
-}
 export {};

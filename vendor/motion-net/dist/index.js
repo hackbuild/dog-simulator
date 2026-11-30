@@ -6,7 +6,8 @@ import { assertReady, loadWasm, loadWasmSync } from "./load.js";
 import * as wasm from "./wasm/motion_net.js";
 export * from "./layout.js";
 export * from "./weights.js";
-export * from "./engine.js";
+export { engineMain } from "./engine.js";
+export * from "./predictor.js";
 const PKG = "@hackbuild/motion-net";
 /** Loads the wasm for the page side helpers (golden trace). The predictor loads its own copy. */
 export async function load(source) {
@@ -30,3 +31,5 @@ export function lcg(seed) {
     };
 }
 export * from "./host.js";
+export * from "./contract.js";
+export * from "./tuning.js";

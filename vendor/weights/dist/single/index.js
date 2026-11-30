@@ -336,18 +336,7 @@ var Sha256 = class {
 function sha256Hex(data) {
 	return new Sha256().update(data).digestHex();
 }
-// packages/weights/src/store.ts
-/**
-* One weight store over OPFS, Cache Storage, IndexedDB parts and memory.
-*
-* A download is written as parts of `partBytes` (default 128 MB) with a
-* meta record updated after each part. An
-* interrupted download keeps what it has; the next `get` asks the server
-* for the rest with a Range request guarded by If-Range, and starts over
-* when the server answers 200 instead of 206 or when the 206 carries a
-* different ETag or Last-Modified than the stored parts. The SHA-256 is computed as
-* the bytes stream in, and checked when the reference carries one.
-*/
+// packages/weights/src/types.ts
 /** The error the store throws, with a `code` of "http", "sha256", "quota", "abort" or "range". */
 var WeightError = class extends Error {
 	code;
@@ -357,17 +346,7 @@ var WeightError = class extends Error {
 		this.code = code;
 	}
 };
-function pickBackends(opts) {
-	const spec = opts.backends ?? "auto";
-	const onFile = (opts.protocol ?? globalThis.location?.protocol) === "file:";
-	const g = globalThis;
-	return (spec === "auto" ? [
-		!onFile && typeof g.navigator?.storage?.getDirectory === "function" ? "opfs" : null,
-		g.indexedDB ? "idb" : null,
-		!onFile && g.caches ? "cache" : null,
-		"memory"
-	].filter(Boolean) : spec).map((n) => typeof n !== "string" ? n : n === "opfs" ? opfsBackend() : n === "idb" ? idbBackend() : n === "cache" ? cacheBackend() : memoryBackend());
-}
+// packages/weights/src/download.ts
 function parseContentRange(h) {
 	const m = h && /bytes\s+(\d+)-\d+\/(\d+|\*)/i.exec(h);
 	if (!m) return null;
@@ -398,6 +377,176 @@ async function assemble(b, meta) {
 		parts.push(p);
 	}
 	return new Blob(parts);
+}
+async function download(d, ref, key, o) {
+	const { backend: be, partBytes, fetch: doFetch, now, estimate } = d;
+	let meta = await be.getMeta(key);
+	if (meta?.complete) {
+		const blob = await assemble(be, meta);
+		if (blob && (!ref.sha256 || meta.sha256 === ref.sha256.toLowerCase())) return blob;
+		await be.remove(key);
+		meta = null;
+	}
+	const resume = o.resume !== false;
+	if (meta && (!resume || meta.url !== ref.url)) {
+		await be.remove(key);
+		meta = null;
+	}
+	const hash = new Sha256();
+	let offset = 0;
+	if (meta && meta.parts.length) for (let n = 0; n < meta.parts.length; n++) {
+		const p = await be.getPart(key, n);
+		if (!p || p.size !== meta.parts[n]) {
+			meta.parts = meta.parts.slice(0, n);
+			break;
+		}
+		hash.update(new Uint8Array(await p.arrayBuffer()));
+		offset += p.size;
+		o.onProgress?.({
+			key,
+			loaded: offset,
+			total: meta.total,
+			fraction: meta.total ? offset / meta.total : null,
+			resuming: true
+		});
+	}
+	if (!meta) meta = {
+		key,
+		url: ref.url,
+		licence: ref.licence,
+		total: null,
+		parts: [],
+		complete: false,
+		etag: null,
+		lastModified: null,
+		sha256: null,
+		updated: now()
+	};
+	const headers = {};
+	if (offset > 0) {
+		headers["range"] = `bytes=${offset}-`;
+		const validator = meta.etag ?? meta.lastModified;
+		if (validator) headers["if-range"] = validator;
+	}
+	const init = { headers };
+	if (o.signal) init.signal = o.signal;
+	let res;
+	try {
+		res = await doFetch(ref.url, init);
+	} catch (e) {
+		if (o.signal?.aborted) throw new WeightError("abort", `download of ${key} aborted`);
+		throw new WeightError("http", `fetch ${ref.url} failed: ${e instanceof Error ? e.message : String(e)}`);
+	}
+	if (offset > 0 && res.status === 416 && meta.total !== null && offset >= meta.total) {} else if (offset > 0 && res.status === 416 && meta.total === null) meta.total = offset;
+	else if (offset > 0 && res.status === 206 && !sameFile(meta, res, !!ref.sha256)) {
+		await res.body?.cancel().catch(() => void 0);
+		await be.remove(key);
+		return download(d, ref, key, {
+			...o,
+			resume: false
+		});
+	} else if (offset > 0 && res.status === 206) {
+		const cr = parseContentRange(res.headers.get("content-range"));
+		if (!cr || cr.start !== offset) throw new WeightError("range", `server resumed ${key} at ${cr?.start ?? "unknown"}, expected ${offset}`);
+		if (cr.total !== null) meta.total = cr.total;
+	} else if (res.ok) {
+		if (offset > 0) {
+			await res.body?.cancel().catch(() => void 0);
+			await be.remove(key);
+			return download(d, ref, key, {
+				...o,
+				resume: false
+			});
+		}
+		const len = res.headers.get("content-length");
+		meta.total = len !== null && /^\d+$/.test(len) && !res.headers.get("content-encoding") ? Number(len) : null;
+	} else throw new WeightError("http", `http ${res.status} for ${ref.url}`);
+	meta.etag = res.headers.get("etag") ?? meta.etag;
+	meta.lastModified = res.headers.get("last-modified") ?? meta.lastModified;
+	meta.updated = now();
+	await be.putMeta(meta);
+	if (meta.total !== null && offset === 0) {
+		const est = await estimate();
+		if (!est.fits(meta.total)) throw new WeightError("quota", `not enough storage for ${key}: needs ${meta.total} bytes plus a 20 percent margin, ${(est.quota ?? 0) - (est.used ?? 0)} free`);
+	}
+	let cur = [];
+	let curBytes = 0;
+	let loaded = offset;
+	const flush = async () => {
+		if (!curBytes) return;
+		const n = meta.parts.length;
+		await be.putPart(key, n, new Blob(cur));
+		meta.parts.push(curBytes);
+		meta.updated = now();
+		await be.putMeta(meta);
+		cur = [];
+		curBytes = 0;
+	};
+	if (res.status !== 416 && res.body) {
+		const reader = res.body.getReader();
+		try {
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				if (o.signal?.aborted) throw new Error("aborted");
+				hash.update(value);
+				loaded += value.byteLength;
+				let rest = value;
+				while (rest.byteLength) {
+					const take = Math.min(rest.byteLength, partBytes - curBytes);
+					cur.push(rest.subarray(0, take));
+					curBytes += take;
+					rest = rest.subarray(take);
+					if (curBytes >= partBytes) await flush();
+				}
+				o.onProgress?.({
+					key,
+					loaded,
+					total: meta.total,
+					fraction: meta.total ? Math.min(1, loaded / meta.total) : null,
+					resuming: false
+				});
+			}
+		} catch (e) {
+			await flush().catch(() => void 0);
+			if (o.signal?.aborted) throw new WeightError("abort", `download of ${key} aborted at ${loaded} bytes; parts kept for resume`);
+			throw new WeightError("http", `download of ${key} broke at ${loaded} bytes, parts kept for resume: ${e instanceof Error ? e.message : String(e)}`);
+		}
+	}
+	await flush();
+	if (meta.total !== null && loaded !== meta.total) throw new WeightError("http", `download of ${key} ended at ${loaded} of ${meta.total} bytes; parts kept for resume`);
+	const digest = hash.digestHex();
+	if (ref.sha256 && digest !== ref.sha256.toLowerCase()) {
+		await be.remove(key);
+		throw new WeightError("sha256", `sha256 of ${key} is ${digest}, expected ${ref.sha256.toLowerCase()}; the parts were removed`);
+	}
+	meta.total = loaded;
+	meta.sha256 = digest;
+	meta.complete = true;
+	meta.updated = now();
+	await be.putMeta(meta);
+	const blob = await assemble(be, meta);
+	if (!blob) throw new WeightError("http", `parts of ${key} went missing after the download`);
+	return blob;
+}
+// packages/weights/src/store.ts
+/**
+* One weight store over OPFS, Cache Storage, IndexedDB parts and memory:
+* the first backend that opens, one download per key across calls and
+* across pages (Web Locks), the rows a page lists, the licence line once
+* per model, the storage estimate and persistence. Each download itself is
+* resumable, in parts of `partBytes` (default 128 MB); see download.ts.
+*/
+function pickBackends(opts) {
+	const spec = opts.backends ?? "auto";
+	const onFile = (opts.protocol ?? globalThis.location?.protocol) === "file:";
+	const g = globalThis;
+	return (spec === "auto" ? [
+		!onFile && typeof g.navigator?.storage?.getDirectory === "function" ? "opfs" : null,
+		g.indexedDB ? "idb" : null,
+		!onFile && g.caches ? "cache" : null,
+		"memory"
+	].filter(Boolean) : spec).map((n) => typeof n !== "string" ? n : n === "opfs" ? opfsBackend() : n === "idb" ? idbBackend() : n === "cache" ? cacheBackend() : memoryBackend());
 }
 /**
 * Open a store. The first backend whose meta read works is used; a backend
@@ -462,156 +611,13 @@ async function openWeightStore(opts = {}) {
 			fits: (bytes) => quota === null || quota - (used ?? 0) >= 1.2 * bytes
 		};
 	};
-	async function download(ref, key, o) {
-		let meta = await be.getMeta(key);
-		if (meta?.complete) {
-			const blob = await assemble(be, meta);
-			if (blob && (!ref.sha256 || meta.sha256 === ref.sha256.toLowerCase())) return blob;
-			await be.remove(key);
-			meta = null;
-		}
-		const resume = o.resume !== false;
-		if (meta && (!resume || meta.url !== ref.url)) {
-			await be.remove(key);
-			meta = null;
-		}
-		const hash = new Sha256();
-		let offset = 0;
-		if (meta && meta.parts.length) for (let n = 0; n < meta.parts.length; n++) {
-			const p = await be.getPart(key, n);
-			if (!p || p.size !== meta.parts[n]) {
-				meta.parts = meta.parts.slice(0, n);
-				break;
-			}
-			hash.update(new Uint8Array(await p.arrayBuffer()));
-			offset += p.size;
-			o.onProgress?.({
-				key,
-				loaded: offset,
-				total: meta.total,
-				fraction: meta.total ? offset / meta.total : null,
-				resuming: true
-			});
-		}
-		if (!meta) meta = {
-			key,
-			url: ref.url,
-			licence: ref.licence,
-			total: null,
-			parts: [],
-			complete: false,
-			etag: null,
-			lastModified: null,
-			sha256: null,
-			updated: now()
-		};
-		const headers = {};
-		if (offset > 0) {
-			headers["range"] = `bytes=${offset}-`;
-			const validator = meta.etag ?? meta.lastModified;
-			if (validator) headers["if-range"] = validator;
-		}
-		const init = { headers };
-		if (o.signal) init.signal = o.signal;
-		let res;
-		try {
-			res = await doFetch(ref.url, init);
-		} catch (e) {
-			if (o.signal?.aborted) throw new WeightError("abort", `download of ${key} aborted`);
-			throw new WeightError("http", `fetch ${ref.url} failed: ${e instanceof Error ? e.message : String(e)}`);
-		}
-		if (offset > 0 && res.status === 416 && meta.total !== null && offset >= meta.total) {} else if (offset > 0 && res.status === 416 && meta.total === null) meta.total = offset;
-		else if (offset > 0 && res.status === 206 && !sameFile(meta, res, !!ref.sha256)) {
-			await res.body?.cancel().catch(() => void 0);
-			await be.remove(key);
-			return download(ref, key, {
-				...o,
-				resume: false
-			});
-		} else if (offset > 0 && res.status === 206) {
-			const cr = parseContentRange(res.headers.get("content-range"));
-			if (!cr || cr.start !== offset) throw new WeightError("range", `server resumed ${key} at ${cr?.start ?? "unknown"}, expected ${offset}`);
-			if (cr.total !== null) meta.total = cr.total;
-		} else if (res.ok) {
-			if (offset > 0) {
-				await res.body?.cancel().catch(() => void 0);
-				await be.remove(key);
-				return download(ref, key, {
-					...o,
-					resume: false
-				});
-			}
-			const len = res.headers.get("content-length");
-			meta.total = len !== null && /^\d+$/.test(len) && !res.headers.get("content-encoding") ? Number(len) : null;
-		} else throw new WeightError("http", `http ${res.status} for ${ref.url}`);
-		meta.etag = res.headers.get("etag") ?? meta.etag;
-		meta.lastModified = res.headers.get("last-modified") ?? meta.lastModified;
-		meta.updated = now();
-		await be.putMeta(meta);
-		if (meta.total !== null && offset === 0) {
-			const est = await estimate();
-			if (!est.fits(meta.total)) throw new WeightError("quota", `not enough storage for ${key}: needs ${meta.total} bytes plus a 20 percent margin, ${(est.quota ?? 0) - (est.used ?? 0)} free`);
-		}
-		let cur = [];
-		let curBytes = 0;
-		let loaded = offset;
-		const flush = async () => {
-			if (!curBytes) return;
-			const n = meta.parts.length;
-			await be.putPart(key, n, new Blob(cur));
-			meta.parts.push(curBytes);
-			meta.updated = now();
-			await be.putMeta(meta);
-			cur = [];
-			curBytes = 0;
-		};
-		if (res.status !== 416 && res.body) {
-			const reader = res.body.getReader();
-			try {
-				for (;;) {
-					const { done, value } = await reader.read();
-					if (done) break;
-					if (o.signal?.aborted) throw new Error("aborted");
-					hash.update(value);
-					loaded += value.byteLength;
-					let rest = value;
-					while (rest.byteLength) {
-						const take = Math.min(rest.byteLength, partBytes - curBytes);
-						cur.push(rest.subarray(0, take));
-						curBytes += take;
-						rest = rest.subarray(take);
-						if (curBytes >= partBytes) await flush();
-					}
-					o.onProgress?.({
-						key,
-						loaded,
-						total: meta.total,
-						fraction: meta.total ? Math.min(1, loaded / meta.total) : null,
-						resuming: false
-					});
-				}
-			} catch (e) {
-				await flush().catch(() => void 0);
-				if (o.signal?.aborted) throw new WeightError("abort", `download of ${key} aborted at ${loaded} bytes; parts kept for resume`);
-				throw new WeightError("http", `download of ${key} broke at ${loaded} bytes, parts kept for resume: ${e instanceof Error ? e.message : String(e)}`);
-			}
-		}
-		await flush();
-		if (meta.total !== null && loaded !== meta.total) throw new WeightError("http", `download of ${key} ended at ${loaded} of ${meta.total} bytes; parts kept for resume`);
-		const digest = hash.digestHex();
-		if (ref.sha256 && digest !== ref.sha256.toLowerCase()) {
-			await be.remove(key);
-			throw new WeightError("sha256", `sha256 of ${key} is ${digest}, expected ${ref.sha256.toLowerCase()}; the parts were removed`);
-		}
-		meta.total = loaded;
-		meta.sha256 = digest;
-		meta.complete = true;
-		meta.updated = now();
-		await be.putMeta(meta);
-		const blob = await assemble(be, meta);
-		if (!blob) throw new WeightError("http", `parts of ${key} went missing after the download`);
-		return blob;
-	}
+	const downloader = {
+		backend: be,
+		partBytes,
+		fetch: doFetch,
+		now,
+		estimate
+	};
 	const store = {
 		backend: be,
 		get(ref, o = {}) {
@@ -648,7 +654,7 @@ async function openWeightStore(opts = {}) {
 					progress,
 					row
 				};
-				flight.p = before.then(() => locked(key, ac.signal, () => download(ref, key, dl))).finally(() => {
+				flight.p = before.then(() => locked(key, ac.signal, () => download(downloader, ref, key, dl))).finally(() => {
 					if (inflight.get(key) === flight) inflight.delete(key);
 					tell();
 				});

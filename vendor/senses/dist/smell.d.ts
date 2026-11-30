@@ -1,0 +1,96 @@
+/**
+ * Smell: an odour field of sources that spread and fade, and a sniffer that
+ * samples it and follows the gradient.
+ */
+import { type Rng } from "./scalar.js";
+import * as w from "./wasm/senses.js";
+/** Options of {@link OdourField}; only `rng` is required. */
+export interface OdourOptions {
+    /** the random source; seededRng(n) gives the same run every time */
+    rng: Rng;
+    /** side of the square world in metres, centred on the origin (default 34) */
+    size?: number;
+    /** trail cells per side (default 64) */
+    cells?: number;
+    /** most puffs alive at once; the oldest go first (default 600) */
+    maxPuffs?: number;
+    /** seconds a puff lives (default 14) */
+    puffLife?: number;
+    /** puffs past this half extent are dropped, metres (default 17) */
+    bounds?: number;
+    /** puffs per second per source at strength 1 (default 5) */
+    puffRate?: number;
+    /** wind speed, m/s (default 0.7) */
+    wind?: number;
+    /** how much the wind swings, 0 steady to 1 (default 0.35) */
+    meander?: number;
+    /** mean wind heading, rad from +x (default 0.4) */
+    windHeading?: number;
+}
+/** One odour source for a step of {@link OdourField}. */
+export interface OdourSource {
+    /** a small integer per source */
+    id: number;
+    x: number;
+    z: number;
+    strength: number;
+}
+/** Puff plume in a meandering wind plus a ground trail grid. */
+export declare class OdourField {
+    readonly inner: w.OdourField;
+    private buf;
+    constructor(o: OdourOptions);
+    setWind(speed: number, meander: number): void;
+    setPuffRate(rate: number): void;
+    step(dt: number, sources: OdourSource[]): void;
+    clearPuffs(): void;
+    concentration(x: number, z: number): number;
+    puffConcentration(x: number, z: number): number;
+    groundConcentration(x: number, z: number): number;
+    deposit(x: number, z: number, amount: number, now: number): void;
+    /** Fades the trail by `elapsed / halflife` halvings. */
+    decayTrail(elapsed: number, halflife: number): void;
+    trailDirection(x: number, z: number, prev?: {
+        x: number;
+        z: number;
+    }): {
+        x: number;
+        z: number;
+    } | null;
+    /** x, z, age, mass per puff */
+    puffs(): Float64Array;
+    get puffCount(): number;
+    wind(): {
+        x: number;
+        z: number;
+    };
+    trail(): Float32Array;
+    free(): void;
+}
+/** Two nostril sniffing in bouts (Craven 2010; Thesen 1993: 6 Hz while tracking). */
+export declare class Sniffer {
+    readonly inner: w.Sniffer;
+    constructor(o: {
+        rng: Rng;
+        sniffHz?: number;
+        boutHz?: number;
+    });
+    /** Returns true when a sniff was taken. `side` is the offset to the left nostril. */
+    tick(field: OdourField, dt: number, now: number, active: boolean, nose: {
+        x: number;
+        z: number;
+    }, side: {
+        x: number;
+        z: number;
+    }): boolean;
+    whiff(now: number, window?: number): boolean;
+    state(): {
+        left: number;
+        right: number;
+        conc: number;
+        mean: number;
+        whiffT: number;
+    };
+    /** Frees the wasm memory now, before the garbage collector would; the object is unusable after. */
+    free(): void;
+}

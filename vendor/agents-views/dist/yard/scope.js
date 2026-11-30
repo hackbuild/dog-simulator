@@ -2035,7 +2035,8 @@ $('bMic').addEventListener('click', () => {
 
 
 // ---- yard/dog/brain.js
-// ---------- brain ----------
+// ---------- brain: its state, memory, hearing and the calls that set what it does. learning.js,
+// drives.js, choice.js and behave.js add their methods to it in that order.
 const BEH = ['idle', 'explore', 'sniff', 'eat', 'treat', 'fetch', 'chase', 'greet', 'beg', 'playbow', 'zoomies', 'rest', 'sleep', 'obey', 'confused', 'shake', 'appease', 'stretch', 'investigate', 'follow', 'waitdoor', 'nudge'];
 const LINES = {
   idle: ['...', 'hm.', 'what was that', 'nice out', 'ears on'], explore: ['what is over there', 'patrol', 'new smells', 'checking the perimeter'],
@@ -2134,6 +2135,12 @@ const brain = {
     if (this.cur === 'sleep') this.wake('he came home'); this.force('greet', 4 + 4 * I); this.remember('my human came home after ' + hours.toFixed(1) + ' hours', 6 * I);
   },
   release() { if (this.cmd) this.cmd = null; this.v = clamp(this.v + 0.15, -1, 1); this.say('free.', 1.5); },
+};
+
+// ---- yard/dog/learning.js
+// dog brain: cues and tricks. A cue starts a trial, an offered trick waits for a reward, and the
+// reward updates the cue to action values through an eligibility trace.
+Object.assign(brain, {
   cue(word) {
     if (!word) return;
     word = word.toLowerCase().slice(0, 18);
@@ -2214,6 +2221,12 @@ const brain = {
     if (txt) $('heard').textContent = txt;
     if (any) this.persist();
   },
+});
+
+// ---- yard/dog/drives.js
+// dog brain: drives. Hunger, fatigue, play, social, curiosity and prey move with the body clock and
+// what happens, and each tick turns them into signals for the choice.
+Object.assign(brain, {
   memory(id) { const p = percepts[id]; return p && p.seen > -1e8 ? p : null; },
   driveD(h) { const n = TV('Br.driveN'), m = TV('Br.driveM'), w = { hunger: 1, fatigue: 1, play: 0.8, social: 0.9, curiosity: 0.6, prey: 1.1 }; let s = 0; for (const k in w) s += w[k] * Math.pow(Math.max(h[k] || 0, 0), n); return Math.pow(s, 1 / m); },
   gain(K, scale = 1) { const h = Object.assign({}, this.d); for (const k in K) h[k] = clamp(h[k] + K[k] * (K[k] < 0 ? scale : 1), 0, 1); return TV('Br.gain') * (this.driveD(this.d) - this.driveD(h)); },
@@ -2291,6 +2304,12 @@ const brain = {
     if (this.cmd && this.cmd.action === 'stay' && !watching) { this.unw = (this.unw || 0) + dt; if (this.unw > 2 && RNG() < dt * 0.15 * (1 + 0.4 * PT('independence'))) { this.cmd = null; this.done = true; this.say('he is not looking...', 1.6); } } else this.unw = 0;
     if (this.reunionI) this.reunionI = Math.max(0, this.reunionI - dt * 0.02);
   },
+});
+
+// ---- yard/dog/choice.js
+// dog brain: choice. Each behaviour gets a utility from drives, percepts and learning; the choice keeps
+// one long enough to finish, and records why.
+Object.assign(brain, {
   utilities() {
     const U = this.util, d = this.d, org = ON('L.organic');
     const ballP = this.memory('ball'), treatK = Object.keys(percepts).find(k => k.startsWith('treat') && percepts[k].conf > 0.3);
@@ -2398,6 +2417,11 @@ const brain = {
     if (follow) { this.inv = { p: target.clone(), until: now + 14, why: 'followed the point' }; this.force('investigate', 1.2); this.remember('the human pointed somewhere', 1.5); }
     else { this.pointT = now; this.say(pick(['?', 'your hand?', 'what']), 1.6); }
   },
+});
+
+// ---- yard/dog/behave.js
+// dog brain: running the chosen behaviour each frame, obeying a cue, and the fetch.
+Object.assign(brain, {
   run(dt) {
     const b = this.cur, d = this.d;
     motor.ignore = null;
@@ -2560,7 +2584,7 @@ const brain = {
     const hd = Math.hypot(mouth.x - bp.x, mouth.z - bp.z);
     if ((hd < 0.3 || (NG.active && dd < 0.5)) && bp.y < mouth.y + 0.1 && bodyVel(ball).length() < 2.2) { setHeld(ball, true); this.grabT = now; this.v = clamp(this.v + 0.2, -1, 1); this.a = clamp(this.a + 0.1, 0, 1); }
   }
-};
+});
 // play bow: about 2.25 s, given when the partner is looking, after a lull, then a run away invitation (Byosiere, Espinosa and Smuts 2016)
 function playbowRun(B, dt, youP, youHead) {
   const P = dog.postureT;
@@ -2848,7 +2872,7 @@ const H_LINES = {
   missed: 'Come on buddy'
 };
 
-// ---- yard/human/human.js
+// ---- yard/human/rig.js
 // ---------- the human: Moheeb (rig core from the owner's earlier voice app, biped gait with leg IK, task planner, optional VLM mind) ----------
 // Body animation: Quaternius Universal Animation Library (CC0) clips, retargeted offline onto his rig by world space deltas from a shared T-pose
 const RIG = (() => {
@@ -2883,6 +2907,10 @@ function classifyBone(raw) {
 
   return { classifyBone };
 })();
+
+// ---- yard/human/anim.js
+// the human: his clip player. Clips load per bone role, sample by time, mix by weight; one shot acts
+// and holds layer over the locomotion cycle, and the seated cycle runs enter, idle or talk, then exit.
 const HA = { roles: [], clips: {}, bones: {}, hipH: 0.96, lphase: 0, idleT: 0, talkT: 0, talkW: 0, act: null, actW: 0, loco: [1, 0, 0, 0], pose: null, tmpA: null, tmpB: null };
 function haLoad(pack) {
   HA.roles = pack.roles; HA.fps = pack.fps;
@@ -2964,6 +2992,9 @@ function haTick(dt, speed, speaking, turn = 0) {
   HA.roles.forEach((r, i) => { const b = HA.bones[r]; if (b) b.quaternion.copy(P.q[i]); });
   return P.p;
 }
+
+// ---- yard/human/body.js
+// the human: his state, his eye camera, the rig setup, and the two bone IK and aim helpers of his body.
 const hq = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()], hv = [V3(), V3(), V3(), V3(), V3(), V3(), V3(), V3()];
 // his model calls go through @hackbuild/drives InferenceScheduler, at least 25 s apart, one at a time
 const humMindSched = new HDRIVE.InferenceScheduler({ minInterval: 25 });
@@ -3041,6 +3072,7 @@ function aimBone(bone, child, target, k) {
 }
 function swingBone(bone, axisW, ang) { if (!bone || !ang) return; rotateBoneWorld(bone, hq[2].setFromAxisAngle(axisW, ang)); }
 
+// ---- yard/human/voice.js
 // voice and words
 // the fixed lines he says live in human/lines.js (H_LINES)
 const NEW_WORDS = [['boop', 'paw'], ['twirl', 'spin'], ['chill', 'down'], ['woof', 'speak'], ['park it', 'sit']];
@@ -3068,6 +3100,9 @@ function humanHold(on) {
   ball.rb.setBodyType(on ? RAPIER.RigidBodyType.KinematicPositionBased : RAPIER.RigidBodyType.Dynamic, true);
 }
 function handPos(out = V3()) { return HUM.hand ? HUM.hand.getWorldPosition(out) : out.copy(HUM.pos).setY(H(HUM.pos.x, HUM.pos.z) + 1.0); }
+
+// ---- yard/human/act.js
+// the human: starting a task, the layers a task may keep, and coming back from an errand early.
 // blocking layers each task may keep across a task change (learned in earlier builds: a held layer can outlive its task); any other held layer is
 // released explicitly: a held kneel skips the rest of its hold and plays the stand up (1.3 s), where
 // before it played on through the hold window and froze the feet up to 3.9 s
@@ -3097,6 +3132,8 @@ function startTask(name, args = {}, why = '') {
   if (HA.sit && HA.sit.ph !== 'exit') { if (name === 'sit') { HUM.task.s = 'down'; HUM.task.k = 0; } else haSit(false); }
 }
 
+// ---- yard/human/steer.js
+// the human: steering and gait, then where his eyes and head go.
 // steering and gait
 function humSteer(dt) {
   const m = HUM.motor; let vC = 0, wC = 0;
@@ -3192,6 +3229,9 @@ function humGaze(dt) {
   if (dog.ready) { const tdg = V3(dog.pos.x - HUM.pos.x, 0, dog.pos.z - HUM.pos.z), dd = tdg.length(), vd = V3(Math.sin(HUM.yaw), 0, Math.cos(HUM.yaw));
     HUM.threat = clamp((HUM.v - 0.5) / 1.2, 0, 1) * ss(0.85, 0.97, vd.dot(tdg.normalize())) * (HUM.lookingAtDog ? 1 : 0.4) * (1 - ss(2, 4, dd)); }
 }
+
+// ---- yard/human/pose.js
+// the human: the throw plan and his body pose each frame, from gait, acts, IK and gaze.
 // throw: a proximal to distal chain with phase shares from Owens 2024 (stride 37, cocking 14, acceleration 3, deceleration 20, follow 26 percent),
 // segment timing and order jittered per throw since real throwers rarely follow the textbook order (Frontiers 2021)
 function throwPlan() {
@@ -3318,6 +3358,7 @@ function humPose(dt, t) {
   const yo = OBST.find(o => o.kind === 'you'); if (yo) { yo.x = HUM.pos.x; yo.z = HUM.pos.z; }
 }
 
+// ---- yard/human/tasks.js
 // tasks
 const pct2 = v => Math.round(v * 100) + '%';
 function pickThrowTarget() {
@@ -3449,6 +3490,8 @@ function humTask(dt) {
     default: end();
   }
 }
+
+// ---- yard/human/mind.js
 // ---------- the owner as an agent: needs with a daily routine, sampled among the top few options (The Sims), repetition penalty, human latencies ----------
 // Measured anchors: one ~30 min walk a day (Westgarth 2019), phone pickups about every 12.6 min awake (dscout, compressed here),
 // praise about 0.62 s and food about 0.98 s after the dog responds (Browne), training spaced rather than massed (Meyer and Ladewig 2008, Demant 2011).
@@ -3581,6 +3624,9 @@ DO: one of ${HUM_DO.join(', ')}`;
     HUM.thinking = false; return started;
   } catch (e) { console.warn('human mind', e); vlmLog({ t: callT, who: 'human', kind: 'think', prompt: '', text: String(e.message || e), ms: 0, tokens: 0, ok: false }); $('humMind').textContent = 'error: ' + (e.message || e); HUM.thinking = false; return false; }
 }
+
+// ---- yard/human/human.js
+// the human: one tick of his body, needs, plan, tasks, gaze and pose, in that order.
 function humTick(dt, t) {
   if (!HUM.ready) return;
   for (let i = HUM.later.length - 1; i >= 0; i--) if (now >= HUM.later[i].at) { const f = HUM.later[i].fn; HUM.later.splice(i, 1); f(); }

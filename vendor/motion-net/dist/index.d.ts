@@ -2,7 +2,8 @@ import { type WasmSource } from "./load.js";
 export type { WasmSource } from "./load.js";
 export * from "./layout.js";
 export * from "./weights.js";
-export * from "./engine.js";
+export { engineMain, type EngineMode, type RawPrediction } from "./engine.js";
+export * from "./predictor.js";
 /** Loads the wasm for the page side helpers (golden trace). The predictor loads its own copy. */
 export declare function load(source?: WasmSource): Promise<void>;
 /** Loads the page side wasm synchronously from bytes or a compiled module. */
@@ -14,3 +15,5 @@ export type Rng = () => number;
 /** The linear congruential generator of the specification's test vectors. */
 export declare function lcg(seed: number): Rng;
 export * from "./host.js";
+export * from "./contract.js";
+export * from "./tuning.js";

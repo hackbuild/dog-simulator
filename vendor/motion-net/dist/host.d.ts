@@ -1,100 +1,20 @@
+/**
+ * A quadruped gait host: turns a speed and turn command into network
+ * inputs, plays the predictions back in time, integrates root motion, pins
+ * planted paws, and fills the gait package's motor state.
+ *
+ * Frames. The network works in a left handed frame (x to the dog's right,
+ * y up, z forward, a positive yaw turning right). The host's public frame
+ * is the family one: right handed, +Z forward, +X to the dog's left, a
+ * positive yaw turning left, as in @hackbuild/gait. Everything inside this
+ * file is in the network frame; `out` mirrors x and negates yaw at the
+ * boundary, and bone axes are mirrored the same way. The contract, tuning,
+ * playback and math live beside it.
+ */
 import { type StyleLabel } from "./layout.js";
-import type { RawPrediction } from "./engine.js";
-/** What drives a locomotion backend. */
-export type MotorSource = "procedural" | "neural" | "motion-match" | "clip" | "other";
-/** Stride phase, duty and paw contacts of the host, in the shape @hackbuild/gait uses. */
-export interface MotorState {
-    source: MotorSource;
-    phase: number;
-    duty: number;
-    strideFrequency: number;
-    contacts: boolean[];
-}
-/** What a locomotion backend can do. */
-export interface Capabilities {
-    turnInPlace: boolean;
-    minStopDistance: number;
-    headPitchBias: number;
-}
-/** Root position, facing and velocity on the ground after one update: meters, radians, m/s and rad/s. */
-export interface RootMotion {
-    x: number;
-    z: number;
-    yaw: number;
-    speed: number;
-    turnRate: number;
-}
-/** A locomotion command: forward speed, turn rate and an optional posture blend. */
-export interface GaitCommand {
-    /** Forward speed, m/s. */
-    speed: number;
-    /** Turn rate, rad/s, positive to the left. */
-    turnRate: number;
-    posture?: {
-        sit?: number;
-        down?: number;
-        bow?: number;
-        reach?: number;
-    };
-}
-/** The locomotion backend contract shared with @hackbuild/gait, so the host stands in for the procedural gait. */
-export interface LocomotionBackend {
-    readonly capabilities: Capabilities;
-    update(dt: number, cmd: GaitCommand): RootMotion;
-    motorState(): MotorState;
-}
-/** A host command: a gait command plus an optional world velocity, facing and style. */
-export interface HostCommand extends GaitCommand {
-    /** World planar velocity, m/s; overrides `speed` and lets the dog move sideways. */
-    velocity?: {
-        x: number;
-        z: number;
-    };
-    /** World facing to turn toward, radians; overrides `turnRate`. */
-    facing?: number;
-    /** A style label to hold, or "auto" (the default) to choose by speed. */
-    style?: StyleLabel | "auto";
-}
-/** Anything that evaluates the network, usually a `Predictor`; a stand in for tests. */
-export interface Predicts {
-    predict(input: Float32Array): Promise<RawPrediction>;
-}
-/** Timing, smoothing, paw pinning and style thresholds of the host. */
-export interface HostTuning {
-    /** Seconds between prediction requests. */
-    interval: number;
-    /** Time of trajectory sample k is start + k step, seconds. */
-    trajStart: number;
-    trajStep: number;
-    /** Time constant over which the root's own velocity gives way to the command along the trajectory, s. */
-    trajBlend: number;
-    /** Half life of the command smoothing, s. */
-    commandHalflife: number;
-    /** Half life of the seam offset when a new prediction lands, s. */
-    seamHalflife: number;
-    /** Contact on and off thresholds. */
-    contactOn: number;
-    contactOff: number;
-    /** Largest distance a pinned paw may sit from the network's paw, m. */
-    maxPin: number;
-    /** Integral gain of the speed loop that leans the trajectory until the dog's speed meets the command, 1/s. */
-    speedGain: number;
-    /** Largest lean of the speed loop either way, m/s. */
-    leanRange: number;
-    /** Share of the network's planted paw drift the root takes over, 0 to 1. */
-    plantFollow: number;
-    /** Half life of the slow pull of the root toward its pinned paws, s; 0 turns it off. */
-    plantHalflife: number;
-    /** Half life of the low pass on the root's share of the paw drift, s. */
-    followHalflife: number;
-    /** Speeds (m/s) where auto style moves up from Idle, Walk, Trot. */
-    walkAt: number;
-    trotAt: number;
-    canterAt: number;
-}
-/** The default host tuning; each value has its reason beside it in the source. */
-export declare const DEFAULT_TUNING: HostTuning;
-type V3 = [number, number, number];
+import type { Capabilities, HostCommand, LocomotionBackend, MotorState, Predicts, RootMotion } from "./contract.js";
+import { type HostTuning } from "./tuning.js";
+import { type V3 } from "./math.js";
 /** The state of one paw: contact, pin and phase. */
 export interface PawState {
     /** Raw contact value of the network, sampled now. */
@@ -197,4 +117,3 @@ export declare class QuadrupedHost implements LocomotionBackend {
     /** The last command passed to update. */
     get command(): HostCommand;
 }
-export {};
