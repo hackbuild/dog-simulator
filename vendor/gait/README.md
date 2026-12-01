@@ -26,7 +26,7 @@ three.js is an optional peer, needed only for the `/three` subpath.
 | `@hackbuild/gait/three` | `measureQuadruped`, `driveQuadruped` | `three` 0.186.1 or later (optional peer) |
 | `@hackbuild/gait/wasm` | the wasm file, for `load(url)` | nothing |
 | `@hackbuild/gait/inline` | the wasm as base64, what `load()` uses with no argument | nothing |
-| `@hackbuild/gait/iife` | `dist/gait.iife.js`, a classic script setting `HackbuildGait` | `THREE` on the page for the adapter |
+| `@hackbuild/gait/iife` | `dist/gait.iife.js`, a classic script setting `HackbuildGait` | [`THREE`](../../docs/concepts.md#builds-that-run-from-file) on the page before it loads, wasm core included |
 
 ## Quick start
 
@@ -58,7 +58,7 @@ for (let frame = 0; frame < 120; frame++) {
 
 ## Live example
 
-The demo page drives a dog of simple shapes with gait choice, leg oscillators, posture springs, tail and ears: [hackbuild-motion/gait](https://hackbuild.github.io/hackbuild-motion/gait/). In the suite: [hackbuild-suite gait](https://hackbuild.github.io/hackbuild-suite/#/motion/gait).
+The demo page drives a dog of simple shapes with gait choice, leg oscillators, posture springs, tail and ears: [hackbuild-motion/gait](https://hackbuild.github.io/hackbuild-motion/gait/). In the suite: [hackbuild-suite gait](https://hackbuild.github.io/hackbuild-suite/#/lib/gait).
 
 ## Concepts
 
@@ -127,7 +127,7 @@ The full reference is in [docs/api/gait](../../docs/api/gait/README.md).
 |---|---|---|
 | wasm core | WebAssembly with SIMD128 | every current desktop and phone browser (inferred); no threads, so no cross origin isolation |
 | `/three` adapter | three.js 0.186.1 or later | |
-| file:// | `dist/gait.iife.js` | a classic script with the wasm inlined; reads `THREE` from the page |
+| file:// | `dist/gait.iife.js` | a classic script with the wasm inlined; reads [`THREE`](../../docs/concepts.md#builds-that-run-from-file) from the page |
 
 ## Errors and troubleshooting
 
@@ -177,7 +177,7 @@ Not verified by anything:
 |---|---|---|
 | `dist/index.js` (main entry, imports external) | 59,539 bytes | 62,515 bytes |
 | `dist/wasm/gait_bg.wasm` | 39,043 bytes | 40,995 bytes |
-| `dist/gait.iife.js` (single file build) | 61,421 bytes | 64,492 bytes |
+| `dist/gait.iife.js` (single file build) | 61,515 bytes | 64,590 bytes |
 
 Measured 2026-11-30 by `node tools/lint-packages.mjs` (gzip level 9) from the packed
 tarball. Generated from `tools/size-budget.json`; CI fails when a file moves more than
