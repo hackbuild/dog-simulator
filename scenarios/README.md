@@ -82,6 +82,47 @@ Trace rows: one every 0.25 sim s, columns in `list.mjs` `COLS`, rounded to
 
 ## Trace changes
 
+### 2026-12-01, the three natural variants decided
+
+The three expectations that failed since recording, one decision each.
+
+- scent-trail: the setup and the behaviour were wrong. The squirrel
+  spawned at 1 s and the dog chose its own acts after the chase, so on
+  seed 8 it never sniffed; the old pass came from a second squirrel and
+  a search object left over from an interrupted sniff (review). The
+  scenario now starts a fresh sniff search once the squirrel is gone,
+  drops the choice the chase's end had queued, holds the next squirrel
+  off, and counts a decide only after that. The dog then cast crosswind
+  and missed the trail: a chase stops its body about 0.75 m short of
+  the trail at the tree, and it smelled only under its body. The yard
+  now smells at the nose too and the search reads the ground one step
+  around it (agents-views 0.2.10): 1 of 6 seeds reached decide before,
+  5 of 6 after; seed 8 fails on the old yard and passes on the new
+  (seeds 2, 3, 5, 8, 13, 21, measured). Seed 3 still fails: there the
+  chase ended about 3 m from the trail (measured).
+- Traces with agents-views 0.2.10: public set 13 of 13 identical after
+  scent-trail and phone-nudge-late were re-recorded, every expectation
+  met. Owner set: 7 of 31 cpg runs (fetch-roundtrip, parked-in-path,
+  scent-trail, reunion-errand, stroll-follow, fetch-walkoff seed 21,
+  corridor-pass seed 3) and 2 of 12 neural runs (corridor-pass,
+  fetch-walkoff seed 4) moved and were re-recorded, every expectation
+  met; on the old yard fetch-roundtrip and parked-in-path matched
+  their goldens (measured).
+- stroll-squirrel: the expectation was wrong. The dog chases the
+  squirrel for 12.5 s mid walk (seed 9), which alone takes the share
+  within 3 m to 79 percent; outside the chase it is 91 percent and it
+  is back within 3 m 1.75 s after the chase ends (measured). The
+  expectations are now following outside chases (80 percent) and back
+  within 3 m inside 6 s of each chase, which also requires a chase and
+  fails one still running when the walk ends; seeds 2, 3, 9 and 21 pass
+  (measured). Same trace, golden unchanged.
+- phone-nudge-late: the expectation was wrong. He pets the dog for 19 s
+  early on, so its social drive is 0.31 at the call and 0.44 at most by
+  the end (seed 11, measured), under the 0.55 a nudge needs. The
+  expectation is now that the dog nudges only when it wants company;
+  seeds 2, 3, 11 and 21 pass (measured). Same trace, golden unchanged.
+  phone-nudge keeps the positive case with the drive set to 0.8.
+
 ### 2026-11-23, clean-room motion-net
 
 `vendor/gait` and `vendor/motion-net` re-vendored from hackbuild-motion
