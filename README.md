@@ -227,13 +227,18 @@ in RULES.md and CONTRIBUTING.md.
   owner's dog and person models since 2026-11-25), over the 9.3 MB budget.
   On 2026-11-23 Rapier was 4.3 MB of a 5.56 MB script and the dog model
   7.3 MB of base64 (measured then).
-- The libraries: the yard (vendor/agents-views) runs its own copies of the
-  dog's brain, drives, senses and gait. Of the libraries it calls the
-  drives inference scheduler, three senses helpers (time to contact,
-  sound direction, angular size), the cameras follow, motion-net and the
-  weight store; it imports gait and calls nothing from it (counted in the
-  yard source, 2026-12-01). Moving the yard onto the libraries, with the
-  scenario goldens held, is planned and not done.
+- The libraries: the yard (vendor/agents-views) takes the dog's drive, the
+  reward of each act and the body clock from @hackbuild/drives (since
+  agents-views 0.2.11, 2026-12-02; every scenario kept every row, probe and
+  event, the trace hashes moved by last bit float differences and were
+  recorded again). It still runs its own choice, learning, sleep, senses and
+  gait. Of the libraries it also calls the drives inference scheduler,
+  three senses helpers (time to contact, sound direction, angular size), the
+  cameras follow, motion-net and the weight store; it imports gait and
+  calls nothing from it. The rest of the move onto the libraries is planned
+  and not done: the plume and saliency in @hackbuild/senses draw from their
+  own random stream, so their swaps change behaviour and are judged by the
+  scenario expectations across seeds.
 - CI runs the public scenario set only; the owner set and the neural
   goldens need `assets-local/` and run locally.
 
