@@ -222,11 +222,18 @@ in RULES.md and CONTRIBUTING.md.
   it, with the earlier host or the clean-room one. The Sit and Lie styles,
   the paw tilt and the body pitch and roll mapping are judged by numbers
   only. The worker fallback to the page has not been seen to run here.
-- Size: dist/dog-simulator.html is 14,778,215 bytes with the owner pack
-  and dist/dog-simulator-public.html 6,074,603 bytes (measured
-  2026-11-23, the owner file over the 9.3 MB budget). Rapier is 4.3 MB of the
-  5.56 MB script (5.88 MB before the clean-room motion-net) and the dog
-  model 7.3 MB of base64 (measured 2026-11-23); the licence comment adds about 46 KB (measured).
+- Size: dist/dog-simulator.html and dist/dog-simulator-public.html are
+  both 15,383,313 bytes (measured 2026-12-01; the public build carries the
+  owner's dog and person models since 2026-11-25), over the 9.3 MB budget.
+  On 2026-11-23 Rapier was 4.3 MB of a 5.56 MB script and the dog model
+  7.3 MB of base64 (measured then).
+- The libraries: the yard (vendor/agents-views) runs its own copies of the
+  dog's brain, drives, senses and gait. Of the libraries it calls the
+  drives inference scheduler, three senses helpers (time to contact,
+  sound direction, angular size), the cameras follow, motion-net and the
+  weight store; it imports gait and calls nothing from it (counted in the
+  yard source, 2026-12-01). Moving the yard onto the libraries, with the
+  scenario goldens held, is planned and not done.
 - CI runs the public scenario set only; the owner set and the neural
   goldens need `assets-local/` and run locally.
 
