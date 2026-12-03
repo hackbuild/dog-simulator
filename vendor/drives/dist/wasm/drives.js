@@ -12,6 +12,21 @@ export class Chooser {
         wasm.__wbg_chooser_free(ptr, 0);
     }
     /**
+     * Drops a pending switch.
+     */
+    cancel() {
+        wasm.chooser_cancel(this.__wbg_ptr);
+    }
+    /**
+     * Replaces the settings; same layout as the constructor's `opts`.
+     * @param {Float64Array} opts
+     */
+    configure(opts) {
+        const ptr0 = passArrayF64ToWasm0(opts, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.chooser_configure(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
      * @returns {number}
      */
     get current() {
@@ -36,7 +51,7 @@ export class Chooser {
         wasm.chooser_markDone(this.__wbg_ptr);
     }
     /**
-     * `opts`: temperature, commitment, dwell mu, dwell tail, react mu, react tail, react margin, sample (0 or 1), noise (0 or 1).
+     * `opts`: temperature, commitment, dwell mu, dwell tail, react mu, react tail, react margin, sample (0 or 1), noise (0 or 1), react scale.
      * @param {string[]} names
      * @param {Float64Array} opts
      * @param {number} seed
@@ -63,11 +78,55 @@ export class Chooser {
         wasm.chooser_setTemperature(this.__wbg_ptr, t, commitment);
     }
     /**
+     * `set` drawing the dwell from the caller's stream.
+     * @param {number} option
+     * @param {number} now
+     * @param {any} draw
+     */
+    setWith(option, now, draw) {
+        const ret = wasm.chooser_setWith(this.__wbg_ptr, option, now, draw);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
      * @param {number} option
      * @param {number} now
      */
     set(option, now) {
-        wasm.chooser_set(this.__wbg_ptr, option, now);
+        const ret = wasm.chooser_set(this.__wbg_ptr, option, now);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @param {number} t
+     */
+    set dwellUntil(t) {
+        wasm.chooser_set_dwellUntil(this.__wbg_ptr, t);
+    }
+    /**
+     * `update` drawing from the caller's stream: `draw()` returns a number in [0, 1).
+     * If `draw` throws, the chooser is left as it was and the error comes back.
+     * @param {number} now
+     * @param {Float64Array} utilities
+     * @param {Uint8Array} reactive
+     * @param {number} forced
+     * @param {any} draw
+     * @returns {Float64Array}
+     */
+    updateWith(now, utilities, reactive, forced, draw) {
+        const ptr0 = passArrayF64ToWasm0(utilities, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArray8ToWasm0(reactive, wasm.__wbindgen_malloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.chooser_updateWith(this.__wbg_ptr, now, ptr0, len0, ptr1, len1, forced, draw);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v3;
     }
     /**
      * `[current, switched, pending option or -1, pending at, reason,

@@ -82,6 +82,19 @@ Trace rows: one every 0.25 sim s, columns in `list.mjs` `COLS`, rounded to
 
 ## Trace changes
 
+### 2026-12-03, the yard onto the libraries, step 3
+
+- agents-views 0.2.13 (the sampled choice, its dwell and its reaction
+  latencies from the library's Chooser, stepped on the yard's own random
+  stream; the yard keeps its pending switch and the argmax path): no
+  scenario ran a personality, sampling off or noise off, so three were
+  added and recorded on 0.2.12 before the swap. choice-herder: reactivity
+  1.4 and independence 1.5, a thrown ball. choice-argmax: L.sample off.
+  choice-quiet: L.noise off. Their probes hold the act, how it was
+  chosen, the next look rounded to 1e-4 s and any pending switch. On
+  0.2.13 every golden matches to the bit, hash included: 17 public, 19
+  owner, 18 owner seed variants, 12 neural (measured, macOS).
+
 ### 2026-12-02, the yard onto the libraries, steps 1 and 2
 
 - agents-views 0.2.11 (drive, reward of an act and body clock from

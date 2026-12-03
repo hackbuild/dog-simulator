@@ -223,6 +223,31 @@ export const SCENARIOS = [
     expect: [{ label: "back on, lying at its spot: still the walk stage and the pressure rises", check: (R, rows, probes) => { const on = probes.filter(([, p]) => p[3] >= 0 && p[2] === "sleep"); return on.length > 8 && on.every(([, p]) => p[0] === "goto") && on.at(-1)[1][1] > on[0][1][1]; } }],
   },
   {
+    // the chooser with a reactive, independent dog: personality scales the latency mean and the
+    // commitment bonus. Probes hold the act, how it was chosen, the next look and any pending switch
+    name: "choice-herder", seed: 14, seconds: 45,
+    actions: [
+      { at: 0, js: place("human", 0, -3, 0) + place("dog", 0, 1, Math.PI) + " h.TUNE.v['P.reactivity'] = 1.4; h.TUNE.v['P.independence'] = 1.5; h.brain.d.play = 0.7;" },
+      { at: 6, js: "h.throwBall();" },
+    ],
+    probes: [{ every: 0.25, js: "[h.brain.cur, h.brain.whyKind ?? '', Math.round(h.brain.dwell * 1e4) / 1e4, h.brain.pending ? h.brain.pending.b : '']" }],
+    expect: [{ label: "the dog takes at least three acts and some are chosen by the sample", check: (R, rows, probes) => new Set(probes.map(([, p]) => p[0])).size >= 3 && probes.some(([, p]) => p[1] === "top" || p[1] === "sampled") }],
+  },
+  {
+    // sampling off (argmax with hysteresis), noise on: the yard draws the act's line before its dwell
+    name: "choice-argmax", seed: 15, seconds: 45,
+    actions: [{ at: 0, js: place("human", 0, -3, 0) + place("dog", 0, 1, Math.PI) + " h.TUNE.v['L.sample'] = 0; h.brain.d.play = 0.7; h.brain.d.curiosity = 0.8;" }],
+    probes: [{ every: 0.25, js: "[h.brain.cur, h.brain.whyKind ?? '', Math.round(h.brain.dwell * 1e4) / 1e4, h.brain.pending ? h.brain.pending.b : '']" }],
+    expect: [{ label: "with sampling off the dog switches acts and none is a sampled pick", check: (R, rows, probes) => new Set(probes.map(([, p]) => p[0])).size >= 2 && !probes.some(([, p]) => p[1] === "sampled") }],
+  },
+  {
+    // noise off: no latencies, and a switch outside the sample holds a fixed 6 s dwell
+    name: "choice-quiet", seed: 16, seconds: 45,
+    actions: [{ at: 0, js: place("human", 0, -3, 0) + place("dog", 0, 1, Math.PI) + " h.TUNE.v['L.noise'] = 0; h.brain.d.play = 0.7; h.brain.d.curiosity = 0.8;" }],
+    probes: [{ every: 0.25, js: "[h.brain.cur, h.brain.whyKind ?? '', Math.round(h.brain.dwell * 1e4) / 1e4, h.brain.pending ? h.brain.pending.b : '']" }],
+    expect: [{ label: "with noise off the dog still switches acts", check: (R, rows, probes) => new Set(probes.map(([, p]) => p[0])).size >= 2 }],
+  },
+  {
     name: "bench-sit", seed: 12, seconds: 40,
     actions: [{ at: 0.5, js: "h.startTask('sit', { dur: 60 }, 'scenario: bench');" }],
     shots: [{ at: 30, path: "bench-sit.png", js: "h.setCam(1); const H = h.HUM.pos; h.controls.target.set(H.x, 0.7, H.z); h.camera.position.set(H.x + 1.5, 1.6, H.z + 3.2); h.controls.update();" }],

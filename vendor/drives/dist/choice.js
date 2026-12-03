@@ -6,6 +6,7 @@ import { assertReady } from "./load.js";
 import * as w from "./wasm/drives.js";
 import { opt, PKG, seedFrom } from "./common.js";
 const REASONS = ["hold", "top", "sampled", "reactive", "forced", "argmax", "fired"];
+const cfgArray = (o) => Float64Array.from([o.temperature, o.commitment, o.dwellMu, o.dwellTau, o.reactMu, o.reactTau, o.reactMargin, o.sample, o.noise, o.reactScale].map(opt));
 /** Softmax with commitment and reactive latencies; every decision has a why. */
 export class Chooser {
     inner;
@@ -20,7 +21,7 @@ export class Chooser {
         const start = o.start === undefined ? 0 : (this.index.get(o.start) ?? -1);
         if (start < 0)
             throw new Error(`${PKG}: start option ${String(o.start)} is not in the list`);
-        this.inner = new w.Chooser([...o.options], Float64Array.from([o.temperature, o.commitment, o.dwellMu, o.dwellTau, o.reactMu, o.reactTau, o.reactMargin, o.sample, o.noise].map(opt)), seedFrom(o.rng), start);
+        this.inner = new w.Chooser([...o.options], cfgArray(o), seedFrom(o.rng), start);
         this.u = new Float64Array(o.options.length);
         this.r = new Uint8Array(o.options.length);
     }
@@ -44,8 +45,19 @@ export class Chooser {
             throw new Error(`${PKG}: no option named ${String(id)}`);
         return i;
     }
-    /** One update. Options missing from `utilities` score 0. */
-    update(now, utilities, reactive = [], forced) {
+    /** Replaces the settings; the stream, options and state stay. Settings left out go back to their defaults. */
+    configure(o) {
+        this.inner.configure(cfgArray(o));
+    }
+    /** Switches now drawing the dwell from `rng`, a stream the host shares with its other systems. */
+    setWith(rng, id, now) {
+        this.inner.setWith(this.need(id), now, rng);
+    }
+    /** Drops a pending switch; the current act holds. */
+    cancel() {
+        this.inner.cancel();
+    }
+    load(utilities, reactive, forced) {
         this.u.fill(0);
         this.r.fill(0);
         for (const [k, v] of Object.entries(utilities)) {
@@ -55,7 +67,23 @@ export class Chooser {
         }
         for (const k of reactive)
             this.r[this.need(k)] = 1;
-        const d = this.inner.update(now, this.u, this.r, forced === undefined ? -1 : this.need(forced));
+        return forced === undefined ? -1 : this.need(forced);
+    }
+    /** One update. Options missing from `utilities` score 0. */
+    update(now, utilities, reactive = [], forced) {
+        const f = this.load(utilities, reactive, forced);
+        return this.decode(this.inner.update(now, this.u, this.r, f));
+    }
+    /**
+     * `update` drawing from `rng` instead of the chooser's own stream, in the
+     * order the sample, the dwell, then the latency. If `rng` throws, the
+     * chooser is left as it was and the error is rethrown.
+     */
+    updateWith(rng, now, utilities, reactive = [], forced) {
+        const f = this.load(utilities, reactive, forced);
+        return this.decode(this.inner.updateWith(now, this.u, this.r, f, rng));
+    }
+    decode(d) {
         const g = (i) => d[i];
         const name = (i) => this.options[i];
         return {
@@ -72,8 +100,12 @@ export class Chooser {
             utilities: Object.fromEntries(this.options.map((b, i) => [b, this.u[i]])),
         };
     }
+    /** When the chooser samples again; setting it moves the next look. */
     get dwellUntil() {
         return this.inner.dwellUntil;
+    }
+    set dwellUntil(t) {
+        this.inner.dwellUntil = t;
     }
     setTemperature(t, commitment) {
         this.inner.setTemperature(t, commitment);

@@ -4,13 +4,30 @@
 export class Chooser {
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * Drops a pending switch.
+     */
+    cancel(): void;
+    /**
+     * Replaces the settings; same layout as the constructor's `opts`.
+     */
+    configure(opts: Float64Array): void;
     markDone(): void;
     /**
-     * `opts`: temperature, commitment, dwell mu, dwell tail, react mu, react tail, react margin, sample (0 or 1), noise (0 or 1).
+     * `opts`: temperature, commitment, dwell mu, dwell tail, react mu, react tail, react margin, sample (0 or 1), noise (0 or 1), react scale.
      */
     constructor(names: string[], opts: Float64Array, seed: number, start: number);
     setTemperature(t: number, commitment: number): void;
+    /**
+     * `set` drawing the dwell from the caller's stream.
+     */
+    setWith(option: number, now: number, draw: any): void;
     set(option: number, now: number): void;
+    /**
+     * `update` drawing from the caller's stream: `draw()` returns a number in [0, 1).
+     * If `draw` throws, the chooser is left as it was and the error comes back.
+     */
+    updateWith(now: number, utilities: Float64Array, reactive: Uint8Array, forced: number, draw: any): Float64Array;
     /**
      * `[current, switched, pending option or -1, pending at, reason,
      * option, utility, best, best utility, probability, latency]`;
@@ -18,7 +35,7 @@ export class Chooser {
      */
     update(now: number, utilities: Float64Array, reactive: Uint8Array, forced: number): Float64Array;
     readonly current: number;
-    readonly dwellUntil: number;
+    dwellUntil: number;
     readonly isDone: boolean;
     readonly why: string;
 }
@@ -129,14 +146,19 @@ export interface InitOutput {
     readonly __wbg_memorystream_free: (a: number, b: number) => void;
     readonly __wbg_sleep_free: (a: number, b: number) => void;
     readonly bodyClock: (a: number) => number;
+    readonly chooser_cancel: (a: number) => void;
+    readonly chooser_configure: (a: number, b: number, c: number) => void;
     readonly chooser_current: (a: number) => number;
     readonly chooser_dwellUntil: (a: number) => number;
     readonly chooser_isDone: (a: number) => number;
     readonly chooser_markDone: (a: number) => void;
     readonly chooser_new: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
-    readonly chooser_set: (a: number, b: number, c: number) => void;
+    readonly chooser_set: (a: number, b: number, c: number) => [number, number];
     readonly chooser_setTemperature: (a: number, b: number, c: number) => void;
+    readonly chooser_setWith: (a: number, b: number, c: number, d: any) => [number, number];
+    readonly chooser_set_dwellUntil: (a: number, b: number) => void;
     readonly chooser_update: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+    readonly chooser_updateWith: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => [number, number, number, number];
     readonly chooser_why: (a: number) => [number, number];
     readonly cuelearner_associability: (a: number, b: number) => number;
     readonly cuelearner_cueIndex: (a: number, b: number, c: number) => number;

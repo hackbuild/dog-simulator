@@ -60,7 +60,11 @@ export interface ChooserOptions<B extends string> {
     sample?: boolean;
     /** false removes latencies and draws a fixed dwell (the canned path) */
     noise?: boolean;
+    /** a factor on the latency mean, for a personality's reactivity (default 1) */
+    reactScale?: number;
 }
+/** The settings `Chooser.configure` replaces: the options without the stream and the option list. */
+export type ChooserConfig = Omit<ChooserOptions<string>, "rng" | "options" | "start">;
 /** Softmax with commitment and reactive latencies; every decision has a why. */
 export declare class Chooser<B extends string> {
     readonly inner: w.Chooser;
@@ -76,9 +80,25 @@ export declare class Chooser<B extends string> {
     /** Switches now (a cue, a command); the done flag resets and a new dwell is drawn. */
     set(id: B, now: number): void;
     private need;
+    /** Replaces the settings; the stream, options and state stay. Settings left out go back to their defaults. */
+    configure(o: ChooserConfig): void;
+    /** Switches now drawing the dwell from `rng`, a stream the host shares with its other systems. */
+    setWith(rng: Rng, id: B, now: number): void;
+    /** Drops a pending switch; the current act holds. */
+    cancel(): void;
+    private load;
     /** One update. Options missing from `utilities` score 0. */
     update(now: number, utilities: Partial<Record<B, number>>, reactive?: Iterable<B>, forced?: B): Decision<B>;
+    /**
+     * `update` drawing from `rng` instead of the chooser's own stream, in the
+     * order the sample, the dwell, then the latency. If `rng` throws, the
+     * chooser is left as it was and the error is rethrown.
+     */
+    updateWith(rng: Rng, now: number, utilities: Partial<Record<B, number>>, reactive?: Iterable<B>, forced?: B): Decision<B>;
+    private decode;
+    /** When the chooser samples again; setting it moves the next look. */
     get dwellUntil(): number;
+    set dwellUntil(t: number);
     setTemperature(t: number, commitment: number): void;
     /** Frees the wasm memory now, before the garbage collector would; the object is unusable after. */
     free(): void;

@@ -234,8 +234,10 @@ in RULES.md and CONTRIBUTING.md.
   recorded again), and the stage machine of a sleep from its Sleep (since
   agents-views 0.2.12, stepped on the yard's own random stream; the nap,
   nap-long and nap-toggle scenarios, recorded on the yard's own machine
-  first, match to the bit). It still runs its own choice, learning, sleep
-  pressure, senses and gait. Of the libraries it also calls the drives inference scheduler,
+  first, match to the bit), and its sampled choice, dwell and reaction
+  latencies from its Chooser (since agents-views 0.2.13, on the same stream;
+  every golden, three new choice scenarios among them, matches to the bit).
+  It still runs its own cue learning, sleep pressure, senses and gait. Of the libraries it also calls the drives inference scheduler,
   three senses helpers (time to contact, sound direction, angular size), the
   cameras follow, motion-net and the weight store; it imports gait and
   calls nothing from it. The rest of the move onto the libraries is planned
