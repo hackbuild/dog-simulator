@@ -44,30 +44,51 @@ export class CueLearner {
     free(): void;
     [Symbol.dispose](): void;
     associability(cue: number): number;
+    /**
+     * Replaces the settings; same layout as the constructor's `opts`.
+     */
+    configure(opts: Float64Array): void;
     cueIndex(cue: string): number;
     cues(): string[];
     decay(dt: number): void;
+    /**
+     * `ensure` drawing a new cue's weights from the caller's stream.
+     */
+    ensureWith(cue: string, draw: any): number;
     ensure(cue: string): number;
     excitation(cue: number, action: number): number;
     inhibition(cue: number, action: number): number;
     markDone(action: number, now: number): void;
     /**
-     * `opts`: alpha, theta, trace seconds, inhibition decay, offer rate, ignore, cue mu, cue tail, noise (0 or 1).
+     * `opts`: alpha, theta, trace seconds, inhibition decay, offer rate, ignore, cue mu, cue tail, noise (0 or 1), refusals (0 or 1).
      */
     constructor(actions: number, opts: Float64Array, seed: number);
     offerTrick(action: number, now: number): void;
     offer(action: number): number;
     /**
+     * `respond` drawing from the caller's stream; a throw leaves the learner as it was.
+     */
+    respondWith(cue: string, now: number, distraction: number, trainability: number, watched: boolean, offerable: Uint8Array, draw: any): Float64Array;
+    /**
      * `[kind, action, offered, latency]`; kind 0 ignored, 1 none, 2 act.
      */
     respond(cue: string, now: number, distraction: number, trainability: number, watched: boolean, offerable: Uint8Array): Float64Array;
     /**
-     * `[cue or -1, action, value, credit]` or empty when nothing was eligible.
+     * `[cue or -1, action, value, credit, value before, age]` or empty when nothing was eligible.
      */
     reward(r: number, now: number, trainability: number): Float64Array;
+    /**
+     * An action sampled from the offer history among `allowed`, drawing from the caller's stream; -1 when none is allowed.
+     */
+    sampleOfferWith(allowed: Uint8Array, draw: any): number;
     setAssociability(cue: number, a: number): void;
     setOffer(action: number, v: number): void;
     setWeight(cue: number, action: number, w: number, n: number): void;
+    /**
+     * Every cue's row in `cues()` order, each excitation per action, inhibition per action and
+     * associability, then the offer per action.
+     */
+    table(): Float64Array;
     value(cue: number, action: number): number;
 }
 
@@ -161,10 +182,12 @@ export interface InitOutput {
     readonly chooser_updateWith: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => [number, number, number, number];
     readonly chooser_why: (a: number) => [number, number];
     readonly cuelearner_associability: (a: number, b: number) => number;
+    readonly cuelearner_configure: (a: number, b: number, c: number) => void;
     readonly cuelearner_cueIndex: (a: number, b: number, c: number) => number;
     readonly cuelearner_cues: (a: number) => [number, number];
     readonly cuelearner_decay: (a: number, b: number) => void;
     readonly cuelearner_ensure: (a: number, b: number, c: number) => number;
+    readonly cuelearner_ensureWith: (a: number, b: number, c: number, d: any) => [number, number, number];
     readonly cuelearner_excitation: (a: number, b: number, c: number) => number;
     readonly cuelearner_inhibition: (a: number, b: number, c: number) => number;
     readonly cuelearner_markDone: (a: number, b: number, c: number) => void;
@@ -172,10 +195,13 @@ export interface InitOutput {
     readonly cuelearner_offer: (a: number, b: number) => number;
     readonly cuelearner_offerTrick: (a: number, b: number, c: number) => void;
     readonly cuelearner_respond: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
+    readonly cuelearner_respondWith: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: any) => [number, number, number, number];
     readonly cuelearner_reward: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly cuelearner_sampleOfferWith: (a: number, b: number, c: number, d: any) => [number, number, number];
     readonly cuelearner_setAssociability: (a: number, b: number, c: number) => void;
     readonly cuelearner_setOffer: (a: number, b: number, c: number) => void;
     readonly cuelearner_setWeight: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly cuelearner_table: (a: number) => [number, number];
     readonly cuelearner_value: (a: number, b: number, c: number) => number;
     readonly drives_distance: (a: number, b: number, c: number) => number;
     readonly drives_grow: (a: number, b: number, c: number, d: number) => void;

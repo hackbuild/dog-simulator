@@ -82,6 +82,30 @@ Trace rows: one every 0.25 sim s, columns in `list.mjs` `COLS`, rounded to
 
 ## Trace changes
 
+### 2026-12-03, the yard onto the libraries, step 4
+
+- Cue learning had no scenario, so four were added and recorded on
+  0.2.13 first: cue-train (a cue and a treat 2.5 s later, five times,
+  one new word), cue-punish (told off after cues; the probe holds the
+  largest inhibition in the down row), cue-canned (L.learn off) and
+  cue-quiet (L.noise off).
+- The library's CueLearner differs from the yard's code in small ways,
+  so the yard was aligned with it first (agents 1b430ff, see the
+  agents CHANGELOG for the list) and every set recorded again on that
+  build. The alignment moved 15 goldens: the cue runs, repeat-cue,
+  phone-nudge, and four runs with no scripted cue (owner choice-herder,
+  parked-in-path, stroll-follow-s2 and neural corridor-pass), where the
+  yard's own human gives a cue. Every expectation passes.
+- agents-views 0.2.14 (cue learning on the library's CueLearner, on the
+  yard's stream) matches those recordings to the bit: 74 of 74 runs, 21
+  public, 23 owner, 18 owner seed variants, 12 neural (measured, macOS,
+  both pages built fresh). With the yard answering cues from the
+  library's own stream instead, cue-train and repeat-cue differ.
+- Correction to step 3 below: its local owner, seed and neural runs had
+  used pages built from 0.2.12 (run.mjs loads dist/*.html as built).
+  Rerun on a fresh 0.2.13 build: 74 of 74 identical. CI builds fresh,
+  so the public set was checked on linux each time.
+
 ### 2026-12-03, the yard onto the libraries, step 3
 
 - agents-views 0.2.13 (the sampled choice, its dwell and its reaction

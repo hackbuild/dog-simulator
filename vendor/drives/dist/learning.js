@@ -5,6 +5,7 @@
 import { assertReady } from "./load.js";
 import * as w from "./wasm/drives.js";
 import { opt, PKG, seedFrom } from "./common.js";
+const cfgArray = (o) => Float64Array.from([o.alpha, o.theta, o.traceSeconds, o.inhibitionDecay, o.offerRate, o.ignore, o.cueMu, o.cueTau, o.noise, o.refusals].map(opt));
 /** Cue learning with associability, eligibility traces and decaying inhibition. */
 export class CueLearner {
     inner;
@@ -14,7 +15,7 @@ export class CueLearner {
         assertReady(PKG);
         this.actions = o.actions;
         this.index = new Map(o.actions.map((a, i) => [a, i]));
-        this.inner = new w.CueLearner(o.actions.length, Float64Array.from([o.alpha, o.theta, o.traceSeconds, o.inhibitionDecay, o.offerRate, o.ignore, o.cueMu, o.cueTau, o.noise].map(opt)), seedFrom(o.rng));
+        this.inner = new w.CueLearner(o.actions.length, cfgArray(o), seedFrom(o.rng));
     }
     need(a) {
         const i = this.index.get(a);
@@ -22,14 +23,39 @@ export class CueLearner {
             throw new Error(`${PKG}: no action named ${String(a)}`);
         return i;
     }
-    respond(cue, now, o = {}) {
-        const off = new Uint8Array(this.actions.length);
-        if (o.offerable)
-            for (const a of o.offerable)
-                off[this.need(a)] = 1;
+    /** Replaces the settings; cues, weights and the trace stay. Settings left out go back to their defaults. */
+    configure(o) {
+        this.inner.configure(cfgArray(o));
+    }
+    flags(list) {
+        const f = new Uint8Array(this.actions.length);
+        if (list)
+            for (const a of list)
+                f[this.need(a)] = 1;
         else
-            off.fill(1);
-        const r = this.inner.respond(cue, now, o.distraction ?? 0, o.trainability ?? 0, o.watched ?? true, off);
+            f.fill(1);
+        return f;
+    }
+    respond(cue, now, o = {}) {
+        return this.decode(this.inner.respond(cue, now, o.distraction ?? 0, o.trainability ?? 0, o.watched ?? true, this.flags(o.offerable)));
+    }
+    /** Adds a cue when new, drawing its starting weights from `rng`, a stream the host shares with its other systems. */
+    ensureWith(rng, cue) {
+        this.inner.ensureWith(cue, rng);
+    }
+    /**
+     * `respond` drawing from `rng`, in the order a new cue's weights, the refusal, one draw per action,
+     * the offer coin and the offer, then the latency. If `rng` throws, the learner is left as it was.
+     */
+    respondWith(rng, cue, now, o = {}) {
+        return this.decode(this.inner.respondWith(cue, now, o.distraction ?? 0, o.trainability ?? 0, o.watched ?? true, this.flags(o.offerable), rng));
+    }
+    /** An act sampled from the offer history among `offerable` (default all), drawing from `rng`; null when none is allowed. */
+    sampleOfferWith(rng, offerable) {
+        const i = this.inner.sampleOfferWith(this.flags(offerable), rng);
+        return i < 0 ? null : this.actions[i];
+    }
+    decode(r) {
         const g = (i) => r[i];
         if (g(0) === 0)
             return { kind: "ignored", latency: g(3) };
@@ -49,7 +75,7 @@ export class CueLearner {
             return null;
         const cues = this.inner.cues();
         const c = x[0];
-        return { cue: c >= 0 ? (cues[c] ?? null) : null, action: this.actions[x[1]], value: x[2], credit: x[3] };
+        return { cue: c >= 0 ? (cues[c] ?? null) : null, action: this.actions[x[1]], value: x[2], credit: x[3], before: x[4], age: x[5] };
     }
     decay(dt) {
         this.inner.decay(dt);
@@ -67,18 +93,24 @@ export class CueLearner {
     setOffer(action, v) {
         this.inner.setOffer(this.need(action), v);
     }
+    /** Every cue's weights, inhibition and associability and every offer, read in one call. */
     toJSON() {
-        const cues = {};
+        const t = this.inner.table();
+        const n = this.actions.length;
+        // no prototype: a cue named __proto__ or constructor is an ordinary key
+        const cues = Object.create(null);
         this.inner.cues().forEach((name, c) => {
+            const o = c * (2 * n + 1);
             const wv = {};
             const nv = {};
             this.actions.forEach((a, i) => {
-                wv[a] = this.inner.excitation(c, i);
-                nv[a] = this.inner.inhibition(c, i);
+                wv[a] = t[o + i];
+                nv[a] = t[o + n + i];
             });
-            cues[name] = { w: wv, n: nv, associability: this.inner.associability(c) };
+            cues[name] = { w: wv, n: nv, associability: t[o + 2 * n] };
         });
-        const offer = Object.fromEntries(this.actions.map((a, i) => [a, this.inner.offer(i)]));
+        const base = t.length - n;
+        const offer = Object.fromEntries(this.actions.map((a, i) => [a, t[base + i]]));
         return { ver: 1, cues, offer };
     }
     load(s) {

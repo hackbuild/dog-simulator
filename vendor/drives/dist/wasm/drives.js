@@ -189,6 +189,15 @@ export class CueLearner {
         return ret;
     }
     /**
+     * Replaces the settings; same layout as the constructor's `opts`.
+     * @param {Float64Array} opts
+     */
+    configure(opts) {
+        const ptr0 = passArrayF64ToWasm0(opts, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.cuelearner_configure(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
      * @param {string} cue
      * @returns {number}
      */
@@ -212,6 +221,21 @@ export class CueLearner {
      */
     decay(dt) {
         wasm.cuelearner_decay(this.__wbg_ptr, dt);
+    }
+    /**
+     * `ensure` drawing a new cue's weights from the caller's stream.
+     * @param {string} cue
+     * @param {any} draw
+     * @returns {number}
+     */
+    ensureWith(cue, draw) {
+        const ptr0 = passStringToWasm0(cue, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.cuelearner_ensureWith(this.__wbg_ptr, ptr0, len0, draw);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] >>> 0;
     }
     /**
      * @param {string} cue
@@ -249,7 +273,7 @@ export class CueLearner {
         wasm.cuelearner_markDone(this.__wbg_ptr, action, now);
     }
     /**
-     * `opts`: alpha, theta, trace seconds, inhibition decay, offer rate, ignore, cue mu, cue tail, noise (0 or 1).
+     * `opts`: alpha, theta, trace seconds, inhibition decay, offer rate, ignore, cue mu, cue tail, noise (0 or 1), refusals (0 or 1).
      * @param {number} actions
      * @param {Float64Array} opts
      * @param {number} seed
@@ -278,6 +302,30 @@ export class CueLearner {
         return ret;
     }
     /**
+     * `respond` drawing from the caller's stream; a throw leaves the learner as it was.
+     * @param {string} cue
+     * @param {number} now
+     * @param {number} distraction
+     * @param {number} trainability
+     * @param {boolean} watched
+     * @param {Uint8Array} offerable
+     * @param {any} draw
+     * @returns {Float64Array}
+     */
+    respondWith(cue, now, distraction, trainability, watched, offerable, draw) {
+        const ptr0 = passStringToWasm0(cue, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArray8ToWasm0(offerable, wasm.__wbindgen_malloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.cuelearner_respondWith(this.__wbg_ptr, ptr0, len0, now, distraction, trainability, watched, ptr1, len1, draw);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v3;
+    }
+    /**
      * `[kind, action, offered, latency]`; kind 0 ignored, 1 none, 2 act.
      * @param {string} cue
      * @param {number} now
@@ -298,7 +346,7 @@ export class CueLearner {
         return v3;
     }
     /**
-     * `[cue or -1, action, value, credit]` or empty when nothing was eligible.
+     * `[cue or -1, action, value, credit, value before, age]` or empty when nothing was eligible.
      * @param {number} r
      * @param {number} now
      * @param {number} trainability
@@ -309,6 +357,21 @@ export class CueLearner {
         var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
         return v1;
+    }
+    /**
+     * An action sampled from the offer history among `allowed`, drawing from the caller's stream; -1 when none is allowed.
+     * @param {Uint8Array} allowed
+     * @param {any} draw
+     * @returns {number}
+     */
+    sampleOfferWith(allowed, draw) {
+        const ptr0 = passArray8ToWasm0(allowed, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.cuelearner_sampleOfferWith(this.__wbg_ptr, ptr0, len0, draw);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
     }
     /**
      * @param {number} cue
@@ -332,6 +395,17 @@ export class CueLearner {
      */
     setWeight(cue, action, w, n) {
         wasm.cuelearner_setWeight(this.__wbg_ptr, cue, action, w, n);
+    }
+    /**
+     * Every cue's row in `cues()` order, each excitation per action, inhibition per action and
+     * associability, then the offer per action.
+     * @returns {Float64Array}
+     */
+    table() {
+        const ret = wasm.cuelearner_table(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
     }
     /**
      * @param {number} cue
