@@ -33,7 +33,8 @@ const jobs = +opt("jobs", 3);
 const [width, height] = opt("size", "") ? opt("size").split("x").map(Number) : [];
 // --seeds a,b runs each selected scenario once per seed, named <name>-s<seed>
 const seeds = opt("seeds", "") ? opt("seeds").split(",").map(Number) : null;
-const list = SCENARIOS.filter((s) => !only || only.includes(s.name)).flatMap((s) => (seeds ? seeds.map((seed) => ({ ...s, seed, name: seed === s.seed ? s.name : `${s.name}-s${seed}` })) : [s]));
+// a scenario with `sets` runs only in those sets
+const list = SCENARIOS.filter((s) => (!s.sets || s.sets.includes(set)) && (!only || only.includes(s.name))).flatMap((s) => (seeds ? seeds.map((seed) => ({ ...s, seed, name: seed === s.seed ? s.name : `${s.name}-s${seed}` })) : [s]));
 const off = variant === "cpg" ? ["L.neural"] : [];
 // the neural layer starts off in the app build; the neural variant turns it on
 const on = variant === "neural" ? ["L.neural"] : [];

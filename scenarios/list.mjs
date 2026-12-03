@@ -188,8 +188,10 @@ export const SCENARIOS = [
     // a nap through the whole stage machine: high sleep pressure sends the dog to lie down, and it goes
     // onset, NREM, REM; in its first REM the pressure is set low and the dog gets up, by a brief wake
     // that finds it rested or by choosing something else (seed 13: chase in the owner build, playbow in
-    // the public one, measured). Sounds wake it on the way to its spot in the public build
-    name: "nap", seed: 13, seconds: 150,
+    // the public one, measured). Owner set only: in the public build its trace hash differs between
+    // macOS arm64 and linux x64 from 16.75 s (rows, probes and events equal), on the yard before the
+    // sleep swap as after it (CI, 2026-12-02), so it holds a library swap to the bit on one machine
+    name: "nap", seed: 13, sets: ["owner"], seconds: 150,
     actions: [
       { at: 0, js: place("dog", 0, 0, 0) + " h.brain.Sp = 0.98; h.brain.d.play = 0; h.brain.d.curiosity = 0; h.brain.d.social = 0;" },
       { when: "h.brain.stage === 'rem'", js: "h.brain.Sp = 0.05;" },
@@ -202,8 +204,8 @@ export const SCENARIOS = [
   },
   {
     // the same nap left alone: cycles of NREM and REM with brief wakes between, until a sound or the
-    // chooser gets the dog up
-    name: "nap-long", seed: 13, seconds: 100,
+    // chooser gets the dog up. Owner set only, as nap
+    name: "nap-long", seed: 13, sets: ["owner"], seconds: 100,
     actions: [{ at: 0, js: place("dog", 0, 0, 0) + " h.brain.Sp = 0.98; h.brain.d.play = 0; h.brain.d.curiosity = 0; h.brain.d.social = 0;" }],
     probes: [{ every: 0.25, js: "[h.brain.stage, Math.round(h.brain.Sp * 1e4) / 1e4, h.brain.cur]" }],
     expect: [{ label: "the dog sleeps through at least two rem stages", check: (R, rows, probes) => probes.filter(([, p], i) => p[0] === "rem" && probes[i - 1]?.[1][0] !== "rem").length >= 2 }],

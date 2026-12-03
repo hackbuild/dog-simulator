@@ -103,7 +103,14 @@ Trace rows: one every 0.25 sim s, columns in `list.mjs` `COLS`, rounded to
   two or more REM stages with brief wakes between. nap-toggle: L.sleep
   off on the walk to the spot and on again once lying there; the dog
   stays in the walk stage and the pressure keeps rising. On 0.2.12 all
-  three match to the bit, hash included, in both sets. The review build
+  three match to the bit, hash included, in both sets on macOS. On linux
+  x64 (CI) nap and nap-long in the public build differ from the macOS
+  goldens in the trace hash from 16.75 s, rows, probes and events equal;
+  the yard before the swap gives the same linux hashes (8016797f,
+  73de6cbb), so the swap matches to the bit there too and the difference
+  is older: something on that path rounds differently between the two
+  machines. Those two run in the owner set only (`sets: ["owner"]` in
+  list.mjs); nap-toggle stays in the public set. The review build
   before the fix failed nap-toggle (it copied the library's awake stage
   and the pressure fell), and a build that lay down on the library's own
   stream failed nap-long.
