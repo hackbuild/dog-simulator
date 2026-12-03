@@ -2073,7 +2073,7 @@ const brain = {
   d: { hunger: 0.35, fatigue: 0.15, play: 0.5, social: 0.4, curiosity: 0.5, prey: 0 },
   util: {}, goal: null, goalT: 0, cmd: null, trial: null, sayT: 0, line: '...',
   W: {}, N: {}, al: {}, offer: {}, trace: [], mem: [], imp: 0, visits: new Map(), barkT: 0, startle: 0, sleepWake: 0,
-  bond: 0.5, Sp: 0.25, stage: 'awake', stageT: 0, stageDur: 0, hyp: [], pending: null, dwell: 0, done: false, begRel: { n: 2, ok: 1 }, prevD: {}, negT: -99,
+  bond: 0.5, Sp: 0.25, stage: 'awake', hyp: [], pending: null, dwell: 0, done: false, begRel: { n: 2, ok: 1 }, prevD: {}, negT: -99,
   speedMul() { return (this.cur === 'sleep' ? 0.6 : 1) * (1 - this.d.fatigue * 0.35) * (this.v < -0.3 ? 0.85 : 1) * (ON('L.organic') ? 1 + 0.08 * PT('activity') : 1); },
   init() {
     const saved = store.get('W', null);
@@ -2103,7 +2103,7 @@ const brain = {
       this.cur = b; this.t = 0; this.sub = ''; this.subT = 0; this.done = false; this.say(pick(LINES[b] || ['...']), 2.6);
       motor.mode = 'stop'; motor.face = null; motor.ignore = null; dog.postureT.sit = dog.postureT.down = dog.postureT.bow = dog.postureT.reach = 0; dog.pawLift = 0;
       if (dog.org) dog.org.inert.capture();
-      if (prev === 'sleep') { this.stage = 'awake'; if (dog.org) dog.org.rem = 0; }
+      if (prev === 'sleep') { this.stage = 'awake'; SLEEP.wakeUp(); if (dog.org) dog.org.rem = 0; }
       this.dwell = now + (ON('L.noise') ? ORG.exg(TV('Br.dwellMu'), 1, TV('Br.dwellTau')) : 6);
     }
   },
@@ -2124,7 +2124,7 @@ const brain = {
     { const az = wrapA(Math.atan2(pos.x - dog.pos.x, pos.z - dog.pos.z) - dog.yaw); this.lastHeard = { type, loud, az, t: now };
       const lt = (this.heardT || (this.heardT = {}))[type]; if (loud >= 0.2 && !(lt > now - 1.5)) { this.heardT[type] = now; this.evHeard = EV.emit({ agent: 'dog', kind: 'sense', sense: 'ear', text: 'heard a ' + type + ', loudness ' + loud.toFixed(2) + ', ' + Math.abs(az * 180 / Math.PI).toFixed(0) + ' deg ' + (az >= 0 ? 'left' : 'right') }); } }
     // sleepers wake to loud sounds more easily in light sleep and REM than in deep NREM
-    if (this.cur === 'sleep') { const thr = this.stage === 'nrem' ? 0.75 : 0.45; if (loud < thr) return; this.wake('woken by a ' + type); }
+    if (this.cur === 'sleep') { if (loud < SLEEP.wakeThreshold()) return; this.wake('woken by a ' + type); }
     const react = ON('L.organic') ? 0.75 - 0.08 * PT('reactivity') : 0.75;
     if (loud > react) { this.startle = 0.6; this.a = clamp(this.a + 0.35, 0, 1); dog.hop = 0.03; dog.earPerk = 1; }
     if (type !== 'bounce' || !ball.held) {
@@ -2249,6 +2249,11 @@ const DRIVES = new HDRIVE.Drives({ hunger: 1, fatigue: 1, play: 0.8, social: 0.9
 const fullDrives = (h) => { const o = {}; for (const k of DRIVE_KEYS) o[k] = h[k] || 0; return o; };
 const driveShape = () => DRIVES.setShape(TV('Br.driveN'), TV('Br.driveM'), TV('Br.gain'));
 ENV.dispose(() => DRIVES.free());
+// the stage machine of one sleep (onset, nrem, rem, brief wake) from the library, stepped on the yard's
+// own random stream so every draw keeps its place; its seed draw is a constant, never the sim stream
+const SLEEP = new HDRIVE.Sleep({ rng: () => 0.5 });
+const sleepShape = () => SLEEP.configure({ nrem: TV('S.nrem'), rem: TV('S.rem'), wake: TV('S.wake') });
+ENV.dispose(() => SLEEP.free());
 Object.assign(brain, {
   memory(id) { const p = percepts[id]; return p && p.seen > -1e8 ? p : null; },
   driveD(h) { driveShape(); return DRIVES.distance(fullDrives(h)); },
@@ -2639,19 +2644,22 @@ function sleepRun(B, dt) {
     B.sub = 'goto'; B.stage = 'goto'; B.subT = 0;
   }
   if (B.sub === 'goto') { motor.mode = 'goto'; motor.target.copy(B.spot); motor.speed = 1.1; motor.stopDist = 0.25; lookForward(0.2); if (motor.done) { B.sub = 'circle'; B.subT = 0; B.turns = RNG() < 0.4 ? (RNG() < 0.19 ? 2 : 1) : 0; } return; }
-  if (B.sub === 'circle') { motor.mode = B.turns ? 'turn' : 'stop'; motor.turnRate = 2.2; B.subT += dt; lookForward(0.3); if (B.subT > B.turns * 2.9 * (NG.active ? 1.4 : 1) + 0.3) { if (ball && ball.held) setHeld(ball, false); B.sub = 'lie'; B.stage = 'onset'; B.stageT = 0; B.stageDur = ORG.exg(1.5, 0.4, 1.5) * (now - B.negT < 120 ? 0.5 : 1); } return; }
-  motor.mode = 'stop'; P.down = 1; B.stageT += gm;
+  if (B.sub === 'circle') { motor.mode = B.turns ? 'turn' : 'stop'; motor.turnRate = 2.2; B.subT += dt; lookForward(0.3); if (B.subT > B.turns * 2.9 * (NG.active ? 1.4 : 1) + 0.3) { if (ball && ball.held) setHeld(ball, false); B.sub = 'lie'; sleepShape(); SLEEP.lieDownWith(RNG, now - B.negT < 120); B.stage = SLEEP.stage; } return; }
+  motor.mode = 'stop'; P.down = 1;
   const neg = now - B.negT < 180; // after a bad experience: faster onset, more REM (Kis 2017)
-  if (B.stage === 'onset') { lookSalientSoft(); if (B.stageT > B.stageDur) { B.stage = 'nrem'; B.stageT = 0; B.stageDur = ORG.exg(TV('S.nrem'), 0.8, TV('S.nrem') * 0.6) * (neg ? 0.7 : 1); } }
-  else if (B.stage === 'nrem') { dog.head.tYaw = 0.5; dog.head.tPitch = 0.62; dog.head.tRoll = 0.15; O.rem = 0; if (B.stageT > B.stageDur) { B.stage = 'rem'; B.stageT = 0; B.stageDur = ORG.exg(TV('S.rem') * 0.7, 0.3, TV('S.rem') * 0.4) * (neg ? 1.6 : 1); } }
-  else if (B.stage === 'rem') {
-    dog.head.tYaw = 0.5; dog.head.tPitch = 0.62; O.rem = ss(0, 0.3, B.stageT) * 0.8;
+  // each stage poses the dog with the time it will have reached, then the library's machine steps
+  const s0 = SLEEP.stage, st = SLEEP.stageT + gm;
+  if (s0 === 'onset' || s0 === 'wake') lookSalientSoft();
+  else if (s0 === 'nrem') { dog.head.tYaw = 0.5; dog.head.tPitch = 0.62; dog.head.tRoll = 0.15; O.rem = 0; }
+  else if (s0 === 'rem') {
+    dog.head.tYaw = 0.5; dog.head.tPitch = 0.62; O.rem = ss(0, 0.3, st) * 0.8;
     if (RNG() < dt * 0.2) { if (RNG() < 0.5) whine(dog.root.position); B.say(pick(['wf', 'mm', 'zzz', '...wuf']), 1.4); }
-    if (B.stageT > B.stageDur) { O.rem = 0; B.stageT = 0; if (RNG() < TV('S.wake')) { B.stage = 'wake'; B.stageDur = ORG.exg(0.6, 0.2, 0.6); } else { B.stage = 'nrem'; B.stageDur = ORG.exg(TV('S.nrem'), 0.8, TV('S.nrem') * 0.6); } }
-  } else if (B.stage === 'wake') {
-    lookSalientSoft();
-    if (B.stageT > B.stageDur) { const sleepy = 0.8 * B.Sp + 0.5 * (B.circ ?? 0.3); if (sleepy < 0.45) { B.wake('slept enough'); return; } B.stage = 'nrem'; B.stageT = 0; B.stageDur = ORG.exg(TV('S.nrem'), 0.8, TV('S.nrem') * 0.6); }
   }
+  sleepShape(); SLEEP.pressure = B.Sp;
+  if (SLEEP.stepWith(RNG, gm, B.circ ?? 0.3, neg)) { B.wake('slept enough'); return; }
+  if (s0 === 'rem' && SLEEP.stage !== 'rem') O.rem = 0;
+  // a dog that reached its spot with L.sleep off never lay down in the machine: its stage stays as it was
+  if (SLEEP.stage !== 'awake') B.stage = SLEEP.stage;
   if (RNG() < dt * 0.1 && B.stage === 'nrem') B.say(pick(LINES.sleep), 2.5);
   B.hypT = (B.hypT || 0) + dt; if (B.hypT > 0.5) { B.hypT = 0; B.hyp.push(B.stage); if (B.hyp.length > 160) B.hyp.shift(); }
 }

@@ -10,7 +10,7 @@ export { type Rng, seededRng, seedFrom } from "./common.js";
 export { bodyClock, Drives } from "./drives.js";
 export { type Reason, type Option, type Decision, type ChooserOptions, Chooser, GoalBoost } from "./choice.js";
 export { type CueResponse, type LearnerOptions, type LearnerState, CueLearner } from "./learning.js";
-export { type SleepStage, Sleep } from "./sleep.js";
+export { type SleepConfig, type SleepStage, Sleep } from "./sleep.js";
 export { MemoryStream } from "./memory.js";
 export * from "./clock.js";
 export * from "./schedule.js";

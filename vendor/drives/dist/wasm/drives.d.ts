@@ -88,8 +88,13 @@ export class MemoryStream {
 export class Sleep {
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * Replaces the config (same order as the constructor); NaN keeps the default.
+     */
+    configure(opts: Float64Array): void;
     fatigue(hour: number, running: boolean): number;
     hypnogram(): Uint8Array;
+    lieDownWith(negative: boolean, draw: any): void;
     lieDown(negative: boolean): void;
     /**
      * `opts`: up, down, nrem, rem, wake chance, enough.
@@ -98,10 +103,12 @@ export class Sleep {
     pressureStep(game_hours: number, activity: number): void;
     sample(): void;
     sleepiness(hour: number): number;
+    stepWith(game_minutes: number, clock: number, negative: boolean, draw: any): boolean;
     step(game_minutes: number, hour: number, negative: boolean): boolean;
     wakeThreshold(): number;
     wakeUp(): void;
     pressure: number;
+    readonly stageT: number;
     /**
      * 0 awake, 1 onset, 2 nrem, 3 rem, 4 wake
      */
@@ -164,9 +171,11 @@ export interface InitOutput {
     readonly memorystream_retrieve: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly memorystream_shouldReflect: (a: number, b: number) => number;
     readonly memorystream_texts: (a: number) => [number, number];
+    readonly sleep_configure: (a: number, b: number, c: number) => void;
     readonly sleep_fatigue: (a: number, b: number, c: number) => number;
     readonly sleep_hypnogram: (a: number) => [number, number];
     readonly sleep_lieDown: (a: number, b: number) => void;
+    readonly sleep_lieDownWith: (a: number, b: number, c: any) => [number, number];
     readonly sleep_new: (a: number, b: number, c: number, d: number) => number;
     readonly sleep_pressure: (a: number) => number;
     readonly sleep_pressureStep: (a: number, b: number, c: number) => void;
@@ -174,13 +183,16 @@ export interface InitOutput {
     readonly sleep_set_pressure: (a: number, b: number) => void;
     readonly sleep_sleepiness: (a: number, b: number) => number;
     readonly sleep_stage: (a: number) => number;
+    readonly sleep_stageT: (a: number) => number;
     readonly sleep_step: (a: number, b: number, c: number, d: number) => number;
+    readonly sleep_stepWith: (a: number, b: number, c: number, d: number, e: any) => [number, number, number];
     readonly sleep_wakeThreshold: (a: number) => number;
     readonly sleep_wakeUp: (a: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
-    readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
+    readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __externref_drop_slice: (a: number, b: number) => void;

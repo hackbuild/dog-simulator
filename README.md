@@ -231,8 +231,11 @@ in RULES.md and CONTRIBUTING.md.
   reward of each act and the body clock from @hackbuild/drives (since
   agents-views 0.2.11, 2026-12-02; every scenario kept every row, probe and
   event, the trace hashes moved by last bit float differences and were
-  recorded again). It still runs its own choice, learning, sleep, senses and
-  gait. Of the libraries it also calls the drives inference scheduler,
+  recorded again), and the stage machine of a sleep from its Sleep (since
+  agents-views 0.2.12, stepped on the yard's own random stream; the nap,
+  nap-long and nap-toggle scenarios, recorded on the yard's own machine
+  first, match to the bit). It still runs its own choice, learning, sleep
+  pressure, senses and gait. Of the libraries it also calls the drives inference scheduler,
   three senses helpers (time to contact, sound direction, angular size), the
   cameras follow, motion-net and the weight store; it imports gait and
   calls nothing from it. The rest of the move onto the libraries is planned

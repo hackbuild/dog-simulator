@@ -471,6 +471,15 @@ export class Sleep {
         wasm.__wbg_sleep_free(ptr, 0);
     }
     /**
+     * Replaces the config (same order as the constructor); NaN keeps the default.
+     * @param {Float64Array} opts
+     */
+    configure(opts) {
+        const ptr0 = passArrayF64ToWasm0(opts, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.sleep_configure(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
      * @param {number} hour
      * @param {boolean} running
      * @returns {number}
@@ -487,6 +496,16 @@ export class Sleep {
         var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
         return v1;
+    }
+    /**
+     * @param {boolean} negative
+     * @param {any} draw
+     */
+    lieDownWith(negative, draw) {
+        const ret = wasm.sleep_lieDownWith(this.__wbg_ptr, negative, draw);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
     }
     /**
      * @param {boolean} negative
@@ -540,12 +559,33 @@ export class Sleep {
         return ret;
     }
     /**
+     * @returns {number}
+     */
+    get stageT() {
+        const ret = wasm.sleep_stageT(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * 0 awake, 1 onset, 2 nrem, 3 rem, 4 wake
      * @returns {number}
      */
     get stage() {
         const ret = wasm.sleep_stage(this.__wbg_ptr);
         return ret;
+    }
+    /**
+     * @param {number} game_minutes
+     * @param {number} clock
+     * @param {boolean} negative
+     * @param {any} draw
+     * @returns {boolean}
+     */
+    stepWith(game_minutes, clock, negative, draw) {
+        const ret = wasm.sleep_stepWith(this.__wbg_ptr, game_minutes, clock, negative, draw);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] !== 0;
     }
     /**
      * @param {number} game_minutes
@@ -607,6 +647,10 @@ function __wbg_get_imports() {
         __wbg___wbindgen_throw_41e9ee4f547fc59a: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_call_8bf5be640fd2a36f: function() { return handleError(function (arg0, arg1) {
+            const ret = arg0.call(arg1);
+            return ret;
+        }, arguments); },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
@@ -710,6 +754,15 @@ function getUint8ArrayMemory0() {
         cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
     }
     return cachedUint8ArrayMemory0;
+}
+
+function handleError(f, args) {
+    try {
+        return f.apply(this, args);
+    } catch (e) {
+        const idx = addToExternrefTable0(e);
+        wasm.__wbindgen_exn_store(idx);
+    }
 }
 
 function isLikeNone(x) {

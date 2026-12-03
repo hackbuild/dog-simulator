@@ -82,6 +82,32 @@ Trace rows: one every 0.25 sim s, columns in `list.mjs` `COLS`, rounded to
 
 ## Trace changes
 
+### 2026-12-02, the yard onto the libraries, steps 1 and 2
+
+- agents-views 0.2.11 (drive, reward of an act and body clock from
+  @hackbuild/drives): all 56 goldens (13 public, 31 owner cpg, 12
+  neural) kept every row, probe and event; only the trace hash moved.
+  The hash folds in the full precision state each step, and the wasm's
+  exp and pow differ from V8's in the last bit. All were recorded again,
+  every expectation passing, except the 18 owner seed variants (the -s2,
+  -s21 and other seed files of six scenarios), missed then and found in
+  the audit of 0.2.12: recorded on 0.2.12, every row, probe and event
+  equals the old file, the hash moved, every expectation passes. CI runs
+  only the public set, so it did not see them.
+- agents-views 0.2.12 (the stage machine of a sleep from the library's
+  Sleep, stepped on the yard's own random stream): no earlier scenario
+  lay down to sleep (phone-nudge-late only reached the circling), so
+  three were added and recorded on 0.2.11, the yard's own machine, before
+  the swap. nap: high pressure, onset, NREM and REM, the pressure set low
+  in the first REM and the dog gets up. nap-long: the same left alone,
+  two or more REM stages with brief wakes between. nap-toggle: L.sleep
+  off on the walk to the spot and on again once lying there; the dog
+  stays in the walk stage and the pressure keeps rising. On 0.2.12 all
+  three match to the bit, hash included, in both sets. The review build
+  before the fix failed nap-toggle (it copied the library's awake stage
+  and the pressure fell), and a build that lay down on the library's own
+  stream failed nap-long.
+
 ### 2026-12-01, the three natural variants decided
 
 The three expectations that failed since recording, one decision each.

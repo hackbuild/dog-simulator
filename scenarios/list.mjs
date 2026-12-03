@@ -185,6 +185,42 @@ export const SCENARIOS = [
     expect: [{ label: "with no setting, a call after 80 s: the dog nudges only when it wants company (social over 0.55 in the 3 s before)", check: (R) => nudgesWanted(R, 0.55, 3) }],
   },
   {
+    // a nap through the whole stage machine: high sleep pressure sends the dog to lie down, and it goes
+    // onset, NREM, REM; in its first REM the pressure is set low and the dog gets up, by a brief wake
+    // that finds it rested or by choosing something else (seed 13: chase in the owner build, playbow in
+    // the public one, measured). Sounds wake it on the way to its spot in the public build
+    name: "nap", seed: 13, seconds: 150,
+    actions: [
+      { at: 0, js: place("dog", 0, 0, 0) + " h.brain.Sp = 0.98; h.brain.d.play = 0; h.brain.d.curiosity = 0; h.brain.d.social = 0;" },
+      { when: "h.brain.stage === 'rem'", js: "h.brain.Sp = 0.05;" },
+    ],
+    probes: [{ every: 0.25, js: "[h.brain.stage, Math.round(h.brain.Sp * 1e4) / 1e4, h.brain.cur]" }],
+    expect: [
+      { label: "the dog lies down and goes through onset, nrem and rem", check: (R, rows, probes) => ["onset", "nrem", "rem"].every((s) => probes.some(([, p]) => p[0] === s)) },
+      { label: "with the pressure low the dog gets up", check: (R, rows, probes) => probes.some(([, p]) => p[1] < 0.1 && p[0] === "awake" && p[2] !== "sleep") },
+    ],
+  },
+  {
+    // the same nap left alone: cycles of NREM and REM with brief wakes between, until a sound or the
+    // chooser gets the dog up
+    name: "nap-long", seed: 13, seconds: 100,
+    actions: [{ at: 0, js: place("dog", 0, 0, 0) + " h.brain.Sp = 0.98; h.brain.d.play = 0; h.brain.d.curiosity = 0; h.brain.d.social = 0;" }],
+    probes: [{ every: 0.25, js: "[h.brain.stage, Math.round(h.brain.Sp * 1e4) / 1e4, h.brain.cur]" }],
+    expect: [{ label: "the dog sleeps through at least two rem stages", check: (R, rows, probes) => probes.filter(([, p], i) => p[0] === "rem" && probes[i - 1]?.[1][0] !== "rem").length >= 2 }],
+  },
+  {
+    // L.sleep switched off while the dog walks to its spot and on again once it lies down there: it never
+    // lay down in the stage machine, so it stays in the walk stage and its sleep pressure keeps rising
+    name: "nap-toggle", seed: 13, seconds: 40,
+    actions: [
+      { at: 0, js: place("dog", 0, 0, 0) + " h.brain.Sp = 0.98; h.brain.d.play = 0; h.brain.d.curiosity = 0; h.brain.d.social = 0;" },
+      { when: "h.brain.cur === 'sleep' && h.brain.sub === 'goto'", js: "h.TUNE.v['L.sleep'] = 0;" },
+      { when: "h.brain.sub === 'down'", js: "h.TUNE.v['L.sleep'] = 1; window.__back = h.brain.Sp;" },
+    ],
+    probes: [{ every: 0.25, js: "[h.brain.stage, Math.round(h.brain.Sp * 1e4) / 1e4, h.brain.cur, window.__back ?? -1]" }],
+    expect: [{ label: "back on, lying at its spot: still the walk stage and the pressure rises", check: (R, rows, probes) => { const on = probes.filter(([, p]) => p[3] >= 0 && p[2] === "sleep"); return on.length > 8 && on.every(([, p]) => p[0] === "goto") && on.at(-1)[1][1] > on[0][1][1]; } }],
+  },
+  {
     name: "bench-sit", seed: 12, seconds: 40,
     actions: [{ at: 0.5, js: "h.startTask('sit', { dur: 60 }, 'scenario: bench');" }],
     shots: [{ at: 30, path: "bench-sit.png", js: "h.setCam(1); const H = h.HUM.pos; h.controls.target.set(H.x, 0.7, H.z); h.camera.position.set(H.x + 1.5, 1.6, H.z + 3.2); h.controls.update();" }],
