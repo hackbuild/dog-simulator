@@ -248,6 +248,56 @@ export const SCENARIOS = [
     expect: [{ label: "with noise off the dog still switches acts", check: (R, rows, probes) => new Set(probes.map(([, p]) => p[0])).size >= 2 }],
   },
   {
+    // cue learning: a cue, a treat 2.5 s later, five times, with a new word among them. Probes hold
+    // the act, the trial's action, the sit row's value, its associability and the sit offer
+    name: "cue-train", seed: 17, seconds: 40,
+    actions: [
+      { at: 0, js: place("human", 0, -1.5, 0) + place("dog", 0, 0.5, Math.PI) },
+      ...[1, 7, 13, 25, 31].map((t, i) => ({ at: t, js: `h.brain.cue('${i === 3 ? "twirl" : "sit"}');` })),
+      { at: 19, js: "h.brain.cue('down');" },
+      ...[3.5, 9.5, 15.5, 21.5, 27.5, 33.5].map((t) => ({ at: t, js: "h.brain.reward(1, 'treat');" })),
+    ],
+    probes: [{ every: 0.25, js: "[h.brain.cur, h.brain.trial ? h.brain.trial.action : '', ...[h.brain.V('sit', 'sit'), h.brain.al.sit, h.brain.offer.sit, h.brain.V('twirl', 'spin')].map((x) => Math.round(x * 1e6) / 1e6)]" }],
+    expect: [{ label: "the dog obeys a cue and the sit row's value ends above its start", check: (R, rows, probes) => probes.some(([, p]) => p[0] === "obey") && probes.at(-1)[1][2] > probes[0][1][2] }],
+  },
+  {
+    // told off after a cue: inhibition on the act it did (the largest in the down row), and the appeasement set
+    name: "cue-punish", seed: 18, seconds: 40,
+    actions: [
+      { at: 0, js: place("human", 0, -1.5, 0) + place("dog", 0, 0.5, Math.PI) },
+      ...[1, 8, 15, 22].map((t) => ({ at: t, js: "h.brain.cue('down');" })),
+      { at: 3, js: "h.brain.reward(-1, 'no');" },
+      { at: 10, js: "h.brain.reward(-1, 'scold');" },
+      { at: 17.5, js: "h.brain.reward(1, 'treat');" },
+      { at: 24.5, js: "h.brain.reward(-0.5, 'no');" },
+    ],
+    probes: [{ every: 0.25, js: "[h.brain.cur, h.brain.trial ? h.brain.trial.action : '', ...[h.brain.V('down', 'down'), Math.max(...Object.values(h.brain.N.down)), h.brain.al.down, h.brain.offer.down].map((x) => Math.round(x * 1e6) / 1e6)]" }],
+    expect: [{ label: "a scolding leaves inhibition on some act and the dog appeases", check: (R, rows, probes) => probes.some(([, p]) => p[0] === "appease") && probes.some(([, p]) => p[3] > 0) }],
+  },
+  {
+    // the learning layer off: the canned rule moves the cue row on reward
+    name: "cue-canned", seed: 19, seconds: 30,
+    actions: [
+      { at: 0, js: place("human", 0, -1.5, 0) + place("dog", 0, 0.5, Math.PI) + " h.TUNE.v['L.learn'] = 0;" },
+      ...[1, 7, 13].map((t) => ({ at: t, js: "h.brain.cue('sit');" })),
+      { at: 19, js: "h.brain.cue('roll');" },
+      ...[3.5, 9.5, 15.5, 21.5].map((t) => ({ at: t, js: "h.brain.reward(1, 'treat');" })),
+    ],
+    probes: [{ every: 0.25, js: "[h.brain.cur, h.brain.trial ? h.brain.trial.action : '', ...[h.brain.W.sit.sit, h.brain.W.roll ? h.brain.W.roll.spin : -1].map((x) => Math.round(x * 1e6) / 1e6)]" }],
+    expect: [{ label: "with learning off a rewarded cue still moves its row", check: (R, rows, probes) => probes.at(-1)[1][2] !== probes[0][1][2] }],
+  },
+  {
+    // noise off: no latency before the act
+    name: "cue-quiet", seed: 20, seconds: 25,
+    actions: [
+      { at: 0, js: place("human", 0, -1.5, 0) + place("dog", 0, 0.5, Math.PI) + " h.TUNE.v['L.noise'] = 0;" },
+      ...[1, 6, 11, 16].map((t, i) => ({ at: t, js: `h.brain.cue('${["sit", "down", "paw", "sit"][i]}');` })),
+      ...[3.5, 8.5].map((t) => ({ at: t, js: "h.brain.reward(1, 'treat');" })),
+    ],
+    probes: [{ every: 0.25, js: "[h.brain.cur, h.brain.trial ? h.brain.trial.action : '', h.brain.pending ? h.brain.pending.b : '', Math.round(h.brain.V('sit', 'sit') * 1e6) / 1e6]" }],
+    expect: [{ label: "with noise off the dog answers cues (obey or confused)", check: (R, rows, probes) => probes.some(([, p]) => p[0] === "obey" || p[0] === "confused") }],
+  },
+  {
     name: "bench-sit", seed: 12, seconds: 40,
     actions: [{ at: 0.5, js: "h.startTask('sit', { dur: 60 }, 'scenario: bench');" }],
     shots: [{ at: 30, path: "bench-sit.png", js: "h.setCam(1); const H = h.HUM.pos; h.controls.target.set(H.x, 0.7, H.z); h.camera.position.set(H.x + 1.5, 1.6, H.z + 3.2); h.controls.update();" }],
