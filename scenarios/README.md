@@ -82,6 +82,26 @@ Trace rows: one every 0.25 sim s, columns in `list.mjs` `COLS`, rounded to
 
 ## Trace changes
 
+### 2026-12-03, the yard onto the libraries, step 5, and probes checked
+
+- `compare` checked the trace rows and the hash only; probes and fired
+  events were recorded but not compared, so what the steps above say
+  their probes hold was not checked by a compare until now.
+  tools/runner/lockstep.mjs `diff` now compares probes and fired events
+  as well. On agents-views 0.2.15 all 76 runs match with them checked
+  (22 public, 24 owner, 18 owner seed variants, 12 neural; measured,
+  both pages built fresh), probes recorded on 0.2.11 (naps), 0.2.12
+  (choice), the aligned yard of step 4 (cue) and step 5's first part
+  (memory-goal) included.
+- memory-goal (new, both sets): memories added, ranked, one forgotten,
+  all erased, the importance sum reset, two cortex goals set without a
+  model; probes hold the list head, the sum, the goal, the top two
+  recalled with their scores and the explore and sniff utilities.
+  Recorded on the yard with its memory and goal behind brain methods
+  (agents c358dd0) and matched to the bit on 0.2.15, which runs them on
+  the library's MemoryStream and GoalBoost. A goal bonus of 0.3 in place
+  of 0.35 differs at the probe after the goal is set.
+
 ### 2026-12-03, the yard onto the libraries, step 4
 
 - Cue learning had no scenario, so four were added and recorded on

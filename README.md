@@ -239,8 +239,9 @@ in RULES.md and CONTRIBUTING.md.
   every golden, three new choice scenarios among them, matches to the bit),
   and its cue learning from its CueLearner (since agents-views 0.2.14: the
   yard's quirks were first aligned with the library's model and recorded
-  again, then the swap matched that to the bit). It still runs its own sleep
-  pressure, senses and gait. Of the libraries it also calls the drives inference scheduler,
+  again, then the swap matched that to the bit), and its memory stream and
+  cortex goal from its MemoryStream and GoalBoost (since agents-views 0.2.15).
+  It still runs its own sleep pressure, senses and gait. Of the libraries it also calls the drives inference scheduler,
   three senses helpers (time to contact, sound direction, angular size), the
   cameras follow, motion-net and the weight store; it imports gait and
   calls nothing from it. The rest of the move onto the libraries is planned

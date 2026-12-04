@@ -523,6 +523,9 @@ export class MemoryStream {
         const len0 = WASM_VECTOR_LEN;
         wasm.memorystream_add(this.__wbg_ptr, ptr0, len0, importance, hour);
     }
+    clear() {
+        wasm.memorystream_clear(this.__wbg_ptr);
+    }
     /**
      * @returns {number}
      */
@@ -558,6 +561,15 @@ export class MemoryStream {
         return ret;
     }
     /**
+     * Forgets the memory at `index`, newest first; false when there is none.
+     * @param {number} index
+     * @returns {boolean}
+     */
+    remove(index) {
+        const ret = wasm.memorystream_remove(this.__wbg_ptr, index);
+        return ret !== 0;
+    }
+    /**
      * Indices into `texts()` of the best `k`, highest score first.
      * @param {number} hour
      * @param {string[]} cues
@@ -571,6 +583,26 @@ export class MemoryStream {
         var v2 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
         return v2;
+    }
+    /**
+     * Every memory's score, newest first.
+     * @param {number} hour
+     * @param {string[]} cues
+     * @returns {Float64Array}
+     */
+    scores(hour, cues) {
+        const ptr0 = passArrayJsValueToWasm0(cues, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.memorystream_scores(this.__wbg_ptr, hour, ptr0, len0);
+        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v2;
+    }
+    /**
+     * @param {number} v
+     */
+    set pendingImportance(v) {
+        wasm.memorystream_set_pendingImportance(this.__wbg_ptr, v);
     }
     /**
      * @param {number} budget

@@ -112,8 +112,10 @@ export declare class GoalBoost<B extends string> {
     private goal;
     constructor(bonus?: number);
     set(id: B, now: number, seconds: number, why: string): void;
+    /** The goal in force at `now` (its act, when it expires, why), or null once it expired. */
     current(now: number): {
         id: B;
+        until: number;
         why: string;
     } | null;
     apply(now: number, u: Partial<Record<B, number>>): Partial<Record<B, number>>;

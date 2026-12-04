@@ -84,7 +84,7 @@ export function save(path, obj) {
   writeFileSync(path, JSON.stringify(obj) + "\n");
 }
 
-/** First differing row between two traces, or null when identical. */
+/** First difference between two traces (a row, the hash, a probe, a fired event), or null when identical. */
 export function diff(a, b) {
   const n = Math.max(a.rows.length, b.rows.length);
   for (let i = 0; i < n; i++) {
@@ -92,5 +92,13 @@ export function diff(a, b) {
     if (x !== y) return { row: i, a: a.rows[i], b: b.rows[i] };
   }
   if (a.hash !== b.hash) return { row: n, hash: [a.hash, b.hash] };
+  // the probes hold state the rows do not (sleep stages, cue values, memories): a golden holds them too
+  for (const k of ["probes", "fired"]) {
+    const pa = a[k] ?? [], pb = b[k] ?? [];
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const x = JSON.stringify(pa[i]), y = JSON.stringify(pb[i]);
+      if (x !== y) return { [k]: i, a: pa[i], b: pb[i] };
+    }
+  }
   return null;
 }

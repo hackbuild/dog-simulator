@@ -108,19 +108,28 @@ export class MemoryStream {
     free(): void;
     [Symbol.dispose](): void;
     add(text: string, importance: number, hour: number): void;
+    clear(): void;
     /**
      * `importance, hour` per memory, newest first.
      */
     meta(): Float64Array;
     constructor(capacity: number, decay: number);
     /**
+     * Forgets the memory at `index`, newest first; false when there is none.
+     */
+    remove(index: number): boolean;
+    /**
      * Indices into `texts()` of the best `k`, highest score first.
      */
     retrieve(hour: number, cues: string[], k: number): Uint32Array;
+    /**
+     * Every memory's score, newest first.
+     */
+    scores(hour: number, cues: string[]): Float64Array;
     shouldReflect(budget: number): boolean;
     texts(): string[];
     readonly length: number;
-    readonly pendingImportance: number;
+    pendingImportance: number;
 }
 
 export class Sleep {
@@ -212,11 +221,15 @@ export interface InitOutput {
     readonly drives_values: (a: number) => [number, number];
     readonly goldenTrace: (a: number) => [number, number];
     readonly memorystream_add: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly memorystream_clear: (a: number) => void;
     readonly memorystream_length: (a: number) => number;
     readonly memorystream_meta: (a: number) => [number, number];
     readonly memorystream_new: (a: number, b: number) => number;
     readonly memorystream_pendingImportance: (a: number) => number;
+    readonly memorystream_remove: (a: number, b: number) => number;
     readonly memorystream_retrieve: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly memorystream_scores: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly memorystream_set_pendingImportance: (a: number, b: number) => void;
     readonly memorystream_shouldReflect: (a: number, b: number) => number;
     readonly memorystream_texts: (a: number) => [number, number];
     readonly sleep_configure: (a: number, b: number, c: number) => void;

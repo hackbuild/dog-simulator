@@ -128,6 +128,7 @@ export class GoalBoost {
     set(id, now, seconds, why) {
         this.goal = { id, until: now + seconds, why };
     }
+    /** The goal in force at `now` (its act, when it expires, why), or null once it expired. */
     current(now) {
         if (this.goal && this.goal.until < now)
             this.goal = null;

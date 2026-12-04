@@ -2074,7 +2074,7 @@ const brain = {
   cur: 'idle', t: 0, sub: '', subT: 0, v: 0.25, a: 0.35,
   d: { hunger: 0.35, fatigue: 0.15, play: 0.5, social: 0.4, curiosity: 0.5, prey: 0 },
   util: {}, goal: null, goalT: 0, cmd: null, trial: null, sayT: 0, line: '...',
-  W: {}, N: {}, al: {}, offer: {}, mem: [], imp: 0, visits: new Map(), barkT: 0, startle: 0, sleepWake: 0,
+  W: {}, N: {}, al: {}, offer: {}, mem: [], visits: new Map(), barkT: 0, startle: 0, sleepWake: 0,
   bond: 0.5, Sp: 0.25, stage: 'awake', hyp: [], pending: null, dwell: 0, done: false, begRel: { n: 2, ok: 1 }, prevD: {}, negT: -99,
   speedMul() { return (this.cur === 'sleep' ? 0.6 : 1) * (1 - this.d.fatigue * 0.35) * (this.v < -0.3 ? 0.85 : 1) * (ON('L.organic') ? 1 + 0.08 * PT('activity') : 1); },
   init() {
@@ -2097,7 +2097,18 @@ const brain = {
   },
   V(c, a) { return (this.W[c] ? this.W[c][a] : 0) - (this.N[c] ? this.N[c][a] : 0); },
   say(s, dur = 2.5) { if (!s) return; this.line = s; this.sayT = dur; },
-  remember(txt, imp) { this.mem.unshift({ t: now, h: CLOCK.day * 24 + CLOCK.h, txt, imp, ev: EV.n }); if (this.mem.length > 60) this.mem.pop(); this.imp += imp; },
+  // brain.mem is the stream's records, newest first, refreshed after every change
+  remember(txt, imp) { const m = { t: now, h: CLOCK.day * 24 + CLOCK.h, txt, imp, ev: EV.n }; MEMORY.add(txt, imp, m.h, m); this.mem = MEMORY.items().map(x => x.data); },
+  // memory stream retrieval: recency (0.995 per game hour) plus importance plus relevance to what is in view (Park et al. 2023)
+  recall(vis, k = 60) { return MEMORY.rank(CLOCK.day * 24 + CLOCK.h, vis, k).map(r => ({ m: r.item.data, s: r.score })); },
+  forgetMemory(m) { const i = this.mem.indexOf(m); if (i >= 0 && MEMORY.remove(i)) this.mem = MEMORY.items().map(x => x.data); },
+  forgetAll() { MEMORY.clear(); this.mem = []; this.lastRecall = null; },
+  // the importance summed since the cortex last thought, and its reset when it starts thinking
+  get imp() { return MEMORY.pendingImportance; },
+  reflected() { MEMORY.pendingImportance = 0; },
+  // a goal from the cortex: +0.35 on that act's utility until it expires
+  setGoal(b, seconds) { GOAL.set(b, now, seconds, 'the cortex asked for it'); },
+  goalNow() { const g = GOAL.current(now); return g ? { b: g.id, until: g.until } : null; },
   set(b, why = '') {
     // read only taps: the why, which path chose it, and an act event caused by the pending choice
     const kind = this.kindNext || 'top', cause = this.causeNext || null; this.kindNext = null; this.causeNext = null;
@@ -2276,6 +2287,11 @@ ENV.dispose(() => DRIVES.free());
 const SLEEP = new HDRIVE.Sleep({ rng: () => 0.5 });
 const sleepShape = () => SLEEP.configure({ nrem: TV('S.nrem'), rem: TV('S.rem'), wake: TV('S.wake') });
 ENV.dispose(() => SLEEP.free());
+// the memory stream is the library's MemoryStream, each memory carrying the yard's own record (its sim time and
+// event), and a cortex goal is the library's GoalBoost: +0.35 on one act until it expires
+const MEMORY = new HDRIVE.MemoryStream({ capacity: 60 });
+ENV.dispose(() => MEMORY.free());
+const GOAL = new HDRIVE.GoalBoost(0.35);
 Object.assign(brain, {
   memory(id) { const p = percepts[id]; return p && p.seen > -1e8 ? p : null; },
   driveD(h) { driveShape(); return DRIVES.distance(fullDrives(h)); },
@@ -2323,7 +2339,6 @@ Object.assign(brain, {
     if (!this.visits.has(cell) || now - this.visits.get(cell) > 60) d.curiosity = clamp(d.curiosity - 0.04, 0, 1);
     this.visits.set(cell, now);
     const sp = percepts.squirrel; if (sp && sp.vis) d.prey = clamp(d.prey + dt * 0.8 * (1 + 0.2 * (org ? PT('aggression') : 0)), 0, 1);
-    if (this.cortexGoal && this.cortexGoal.until < now) this.cortexGoal = null;
     this.utilities();
     this.choose(dt);
     this.t += dt;
@@ -2412,7 +2427,7 @@ Object.assign(brain, {
     U.obey = this.cmd && this.cmd.action !== 'none' ? 0.97 : 0;
     U.confused = this.cmd && this.cmd.action === 'none' ? 0.97 : 0;
     U.shake = U.appease = U.stretch = 0;
-    if (this.cortexGoal && U[this.cortexGoal.b] !== undefined) U[this.cortexGoal.b] += 0.35;
+    GOAL.apply(now, U);
     for (const b of BEH) U[b] = U[b] === undefined || !isFinite(U[b]) ? 0 : Math.max(0, U[b]);
     if (this.cur === 'fetch' && (ball.held || this.sub === 'drop' || (percepts.ball && percepts.ball.vis && percepts.ball.speed > 0.5))) U.fetch += 0.3;
     // he left through the gate: nobody to bring the ball to, so fetch ends and waiting at the door can win
@@ -3964,7 +3979,7 @@ let thinking = false;
 // Br.cortexMin s apart while something important happened, otherwise 60 s apart
 const cortexOpts = { minInterval: 60 }, cortexSched = new HDRIVE.InferenceScheduler(cortexOpts);
 // memory stream retrieval: recency (0.995 per game hour) plus importance plus relevance to what is in view (Park et al. 2023)
-function memRank(vis) { const hNow = CLOCK.day * 24 + CLOCK.h; return brain.mem.map(m => ({ m, s: Math.pow(0.995, hNow - m.h) + m.imp / 6 + (vis.some(v => m.txt.includes(v)) ? 0.5 : 0) })).sort((a, b) => b.s - a.s); }
+const memRank = vis => brain.recall(vis);
 async function think() {
   if (vlm.state !== 'ready' || thinking || !ball) return; thinking = true; $('cortexSt').textContent = 'thinking';
   const d = brain.d, vis = Object.values(percepts).filter(p => p.vis).map(p => p.id.replace(/\d+$/, ''));
@@ -3984,7 +3999,7 @@ GOAL: one word from ${DOG_GOALS.join(', ')}`;
     const thought = ((txt.match(/THOUGHT:\s*(.+)/i) || [])[1] || txt.split('\n')[0] || '...').replace(/^["']|["']$/g, '');
     const gl = ((txt.match(/GOAL:\s*(.+)/i) || [])[1] || txt).toLowerCase();
     const goal = BEH.find(b => new RegExp('\\b' + b + '\\b').test(gl)) || 'idle';
-    brain.cortexGoal = { b: goal, until: now + 20 };
+    brain.setGoal(goal, 20);
     if (vlm.last) vlm.last.plan = { saw: saw.trim(), thought: thought.trim(), goal };
     EV.emit({ agent: 'dog', kind: 'model', text: 'cortex in ' + (r.ms / 1000).toFixed(1) + ' s: "' + thought.trim().slice(0, 60) + '", goal ' + goal + ', +0.35 for 20 s', cause });
     brain.say(thought.slice(0, 80), 5);
@@ -4164,10 +4179,10 @@ function dogNow(P) {
   const B = brain, sub = B.sub && B.cur === 'fetch' ? ' / ' + B.sub : B.cmd && B.cur === 'obey' ? ' / ' + B.cmd.action : '';
   $('behName').textContent = B.cur + sub; $('behT').textContent = B.t.toFixed(1) + ' s';
   $('behWhy').textContent = B.why || 'nothing pressing';
-  const kind = B.cortexGoal && B.cortexGoal.b === B.cur ? 'cortex' : B.whyKind;
+  const goal = B.goalNow(), kind = goal && goal.b === B.cur ? 'cortex' : B.whyKind;
   $('behKind').textContent = kind ? 'how: ' + (KIND_WORD[kind] || kind) : '';
   $('pendNote').textContent = B.pending ? 'next: ' + B.pending.b + ' in ' + Math.max(0, (B.pending.at - now) * 1000).toFixed(0) + ' ms' + (B.pending.why ? ', ' + B.pending.why : '') : PEND_NOTE;
-  $('goalNote').textContent = (B.cortexGoal ? 'the cortex asked for ' + B.cortexGoal.b + ', +0.35 for ' + Math.max(0, B.cortexGoal.until - now).toFixed(0) + ' s more. ' : '') + (B.forced && B.forced.until > now ? 'forced: ' + B.forced.b + ' for ' + (B.forced.until - now).toFixed(1) + ' s.' : '');
+  $('goalNote').textContent = (goal ? 'the cortex asked for ' + goal.b + ', +0.35 for ' + Math.max(0, goal.until - now).toFixed(0) + ' s more. ' : '') + (B.forced && B.forced.until > now ? 'forced: ' + B.forced.b + ' for ' + (B.forced.until - now).toFixed(1) + ' s.' : '');
 }
 function dogChoice(P) {
   const all = BEH.map(b => ({ id: b, score: P.U[b] || 0, bonus: b === brain.cur && P.sample && !brain.done ? P.commit : 0, prob: P.probs[b], chosen: b === brain.cur }));
@@ -4783,7 +4798,7 @@ function memRender(force) {
     memUi.handles.push(HBV.confirmInline(b, {
       label: 'forget?',
       onArm(on) { b.classList.toggle('is-armed', on); memUi.armed += on ? 1 : -1; },
-      onConfirm() { const i = brain.mem.indexOf(m); if (i >= 0) brain.mem.splice(i, 1); memUi.armed = 0; logEvent('note', 'forgot: ' + m.txt); memRender(true); }
+      onConfirm() { brain.forgetMemory(m); memUi.armed = 0; logEvent('note', 'forgot: ' + m.txt); memRender(true); }
     }));
   });
 }
@@ -4802,7 +4817,7 @@ $('memExport').onclick = () => {
 HBV.confirmInline($('memWipe'), {
   label: 'erase everything?',
   onArm(on) { $('memWipe').classList.toggle('is-armed', on); },
-  onConfirm() { brain.mem.length = 0; brain.lastRecall = null; toast('memory erased'); memRender(true); }
+  onConfirm() { brain.forgetAll(); toast('memory erased'); memRender(true); }
 });
 
 // yard menu: right click, a long press or the menu key on the yard. A right drag moves the camera,
@@ -5026,7 +5041,7 @@ function simStep(dt) {
     if (!TEST && !eyeDetect.t || now - eyeDetect.t > Math.max(0.45, net.ms * 0.004)) { eyeDetect.t = now; eyeDetect(); } pm('yoloKick');
     camTick(now); micTick(dt); pm('camMic');
     // the cortex thinks on events: when summed importance passes a budget, never more often than a floor (Generative Agents style)
-    if ($('autoThink').checked && vlm.state === 'ready' && !thinking) { cortexOpts.minInterval = brain.imp > TV('Br.reflect') ? TV('Br.cortexMin') : 60; if (cortexSched.state(now) === 'ready') { brain.imp = 0; cortexSched.run(now, true, think); } }
+    if ($('autoThink').checked && vlm.state === 'ready' && !thinking) { cortexOpts.minInterval = brain.imp > TV('Br.reflect') ? TV('Br.cortexMin') : 60; if (cortexSched.state(now) === 'ready') { brain.reflected(); cortexSched.run(now, true, think); } }
   }
   // marker fade and food bowl level are seen by the dog eye, so they advance with the sim
   marker.material.opacity = Math.max(0, marker.material.opacity - dt * 0.35);

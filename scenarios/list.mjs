@@ -298,6 +298,28 @@ export const SCENARIOS = [
     expect: [{ label: "with noise off the dog answers cues (obey or confused)", check: (R, rows, probes) => probes.some(([, p]) => p[0] === "obey" || p[0] === "confused") }],
   },
   {
+    // the memory stream and a cortex goal without a model: memories added, ranked, one forgotten, all
+    // erased; the importance sum reset as when the cortex starts thinking; two goals that expire
+    name: "memory-goal", seed: 21, seconds: 40,
+    actions: [
+      { at: 0, js: place("human", 0, -3, 0) + place("dog", 0, 1, Math.PI) },
+      { at: 1, js: "h.brain.remember('a red ball under the bench', 2);" },
+      { at: 2, js: "h.brain.setGoal('explore', 10);" },
+      { at: 4, js: "h.brain.reward(1, 'treat');" },
+      { at: 6, js: "h.brain.remember('the gate creaked', 4);" },
+      { at: 8, js: "h.brain.forgetMemory(h.brain.mem[1]);" },
+      { at: 14, js: "h.brain.setGoal('sniff', 8);" },
+      { at: 20, js: "h.brain.reflected();" },
+      { at: 25, js: "h.brain.forgetAll(); h.brain.remember('after the wipe', 1);" },
+    ],
+    probes: [{ every: 0.25, js: "[h.brain.cur, h.brain.mem.length, h.brain.mem[0] ? h.brain.mem[0].txt : '', Math.round(h.brain.imp * 1e6) / 1e6, h.brain.goalNow() ? h.brain.goalNow().b : '', h.brain.recall(['ball', 'gate'], 2).map((x) => x.m.txt + ':' + x.s.toFixed(6)).join('|'), Math.round(h.brain.util.explore * 1e6) / 1e6, Math.round(h.brain.util.sniff * 1e6) / 1e6]" }],
+    expect: [
+      { label: "a cortex goal holds, then expires", check: (R, rows, probes) => probes.some(([, p]) => p[4] === "explore") && probes.some(([, p]) => p[4] === "sniff") && probes.at(-1)[1][4] === "" },
+      { label: "forgetting drops a memory, and right after erasing only the memory added after is left", check: (R, rows, probes) => probes.some(([, p], i) => i > 0 && p[1] < probes[i - 1][1][1] && p[1] > 0) && probes.some(([, p]) => p[1] === 1 && p[2] === "after the wipe") },
+      { label: "the importance sum resets when the cortex would think", check: (R, rows, probes) => probes.some(([, p], i) => i > 0 && p[3] === 0 && probes[i - 1][1][3] > 0) },
+    ],
+  },
+  {
     name: "bench-sit", seed: 12, seconds: 40,
     actions: [{ at: 0.5, js: "h.startTask('sit', { dur: 60 }, 'scenario: bench');" }],
     shots: [{ at: 30, path: "bench-sit.png", js: "h.setCam(1); const H = h.HUM.pos; h.controls.target.set(H.x, 0.7, H.z); h.camera.position.set(H.x + 1.5, 1.6, H.z + 3.2); h.controls.update();" }],
