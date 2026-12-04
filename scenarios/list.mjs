@@ -88,6 +88,25 @@ export const SCENARIOS = [
     ],
   },
   {
+    // the organic layer off: the older vision range (1 + speed times the size range) and no memory drift; a long
+    // throw, since a rolling ball is seen to 16.2 m by the organic rule and to 43 m by this one (computed)
+    name: "fetch-classic", seed: 1, seconds: 45,
+    actions: [{ at: 0, js: "h.TUNE.v['L.organic'] = 0;" }, { at: 2, js: place("dog", -6, 10, 2.48) + " h.throwBall(h.V3(13, 0, -14));" }],
+    probes: [{ every: 0.5, js: "[h.brain.cur, h.percepts.ball ? +h.percepts.ball.vis : -1]" }],
+    expect: [{ label: "the dog picks the ball up", check: (R) => R.some((r) => r.held === 1) }],
+  },
+  {
+    // the ball vanishes in flight to a far corner: the dog runs to where it last saw it, searches, gives up
+    // and forgets it (a still ball is seen to 10.8 m by day, computed; the corner is further)
+    name: "fetch-lost", seed: 1, seconds: 50,
+    actions: [
+      { at: 2, js: "h.throwBall();" },
+      { when: "h.time() > 2 && h.percepts.ball && h.percepts.ball.vis && !h.ball().held && !h.ball().humanHeld && Math.hypot(h.ball().rb.linvel().x, h.ball().rb.linvel().z) > 2", js: "const b = h.ball(); b.rb.setTranslation({ x: -14, y: 2, z: -14 }, true); b.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); h.brain.pending = null; h.brain.setGoal('fetch', 30); h.brain.set('fetch', 'scenario: the throw');" },
+    ],
+    probes: [{ every: 0.5, js: "[h.brain.cur, h.brain.sub || '', h.percepts.ball ? (h.percepts.ball.seen > -1e8 ? 1 : 0) : -1]" }],
+    expect: [{ label: "the dog gives up its search and forgets the ball", check: (R, rows, probes) => { const i = probes.findIndex(([, p]) => p[2] === 1); return i >= 0 && probes.slice(i).some(([, p]) => p[2] === 0); } }],
+  },
+  {
     // handoff known issue 3: the dog stands in the human's path
     name: "parked-in-path", seed: 3, seconds: 40, issue: 3,
     actions: [

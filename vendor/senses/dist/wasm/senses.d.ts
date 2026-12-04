@@ -95,7 +95,11 @@ export class PerceptMemory {
     free(): void;
     [Symbol.dispose](): void;
     /**
-     * `opts`: half fov, range per size, motion gain, motion speed, night floor, forget after, drift.
+     * Forgets where percept `id` was; its last readings stay until the next sense.
+     */
+    forget(id: number): void;
+    /**
+     * `opts`: half fov, range per size, motion gain, motion speed, night floor, forget after, drift, linear motion.
      */
     constructor(opts: Float64Array, seed: number);
     /**
@@ -103,10 +107,22 @@ export class PerceptMemory {
      */
     recall(id: number, now: number): Float64Array;
     /**
-     * `eye`: x y z; `obj`: px py pz vx vy vz size occluded hidden fixed.
-     * Returns `[visible, seen (NaN if none), salience, confidence, dist, speed]`.
+     * Drops percept `id` entirely.
      */
-    sense(id: number, eye: Float64Array, yaw: number, obj: Float64Array, light: number, t: number): Float64Array;
+    remove(id: number): void;
+    /**
+     * `eye`: x y z; `ang`: the absolute bearing off the facing, computed
+     * by the host; `obj`: px py pz vx vy vz size occluded hidden fixed
+     * boost. `normal` gives the memory error, a standard normal draw per
+     * call, or is undefined for the memory's own stream. Returns
+     * `[visible, seen (NaN if none), salience, confidence, dist, speed,
+     * px, py, pz, vx, vy, vz]`. A throw from `normal` leaves the memory as it was.
+     */
+    senseAt(id: number, eye: Float64Array, ang: number, obj: Float64Array, light: number, t: number, normal?: any | null): Float64Array;
+    /**
+     * Uses the older range rule, `1 + speed` times the size range, while `on`.
+     */
+    setLinearMotion(on: boolean): void;
 }
 
 export class Saliency {
@@ -243,9 +259,12 @@ export interface InitOutput {
     readonly odourfield_trailDirection: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly odourfield_wind: (a: number) => [number, number];
     readonly odourfield_windAngle: (a: number) => number;
+    readonly perceptmemory_forget: (a: number, b: number) => void;
     readonly perceptmemory_new: (a: number, b: number, c: number) => number;
     readonly perceptmemory_recall: (a: number, b: number, c: number) => [number, number];
-    readonly perceptmemory_sense: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number, number];
+    readonly perceptmemory_remove: (a: number, b: number) => void;
+    readonly perceptmemory_senseAt: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
+    readonly perceptmemory_setLinearMotion: (a: number, b: number) => void;
     readonly saliency_biasPoint: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly saliency_biasUv: (a: number, b: number, c: number, d: number) => void;
     readonly saliency_inhibit: (a: number, b: number, c: number, d: number, e: number) => void;

@@ -393,7 +393,14 @@ export class PerceptMemory {
         wasm.__wbg_perceptmemory_free(ptr, 0);
     }
     /**
-     * `opts`: half fov, range per size, motion gain, motion speed, night floor, forget after, drift.
+     * Forgets where percept `id` was; its last readings stay until the next sense.
+     * @param {number} id
+     */
+    forget(id) {
+        wasm.perceptmemory_forget(this.__wbg_ptr, id);
+    }
+    /**
+     * `opts`: half fov, range per size, motion gain, motion speed, night floor, forget after, drift, linear motion.
      * @param {Float64Array} opts
      * @param {number} seed
      */
@@ -418,28 +425,47 @@ export class PerceptMemory {
         return v1;
     }
     /**
-     * `eye`: x y z; `obj`: px py pz vx vy vz size occluded hidden fixed.
-     * Returns `[visible, seen (NaN if none), salience, confidence, dist, speed]`.
+     * Drops percept `id` entirely.
+     * @param {number} id
+     */
+    remove(id) {
+        wasm.perceptmemory_remove(this.__wbg_ptr, id);
+    }
+    /**
+     * `eye`: x y z; `ang`: the absolute bearing off the facing, computed
+     * by the host; `obj`: px py pz vx vy vz size occluded hidden fixed
+     * boost. `normal` gives the memory error, a standard normal draw per
+     * call, or is undefined for the memory's own stream. Returns
+     * `[visible, seen (NaN if none), salience, confidence, dist, speed,
+     * px, py, pz, vx, vy, vz]`. A throw from `normal` leaves the memory as it was.
      * @param {number} id
      * @param {Float64Array} eye
-     * @param {number} yaw
+     * @param {number} ang
      * @param {Float64Array} obj
      * @param {number} light
      * @param {number} t
+     * @param {any | null} [normal]
      * @returns {Float64Array}
      */
-    sense(id, eye, yaw, obj, light, t) {
+    senseAt(id, eye, ang, obj, light, t, normal) {
         const ptr0 = passArrayF64ToWasm0(eye, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
         const ptr1 = passArrayF64ToWasm0(obj, wasm.__wbindgen_malloc);
         const len1 = WASM_VECTOR_LEN;
-        const ret = wasm.perceptmemory_sense(this.__wbg_ptr, id, ptr0, len0, yaw, ptr1, len1, light, t);
+        const ret = wasm.perceptmemory_senseAt(this.__wbg_ptr, id, ptr0, len0, ang, ptr1, len1, light, t, isLikeNone(normal) ? 0 : addToExternrefTable0(normal));
         if (ret[3]) {
             throw takeFromExternrefTable0(ret[2]);
         }
         var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
         return v3;
+    }
+    /**
+     * Uses the older range rule, `1 + speed` times the size range, while `on`.
+     * @param {boolean} on
+     */
+    setLinearMotion(on) {
+        wasm.perceptmemory_setLinearMotion(this.__wbg_ptr, on);
     }
 }
 if (Symbol.dispose) PerceptMemory.prototype[Symbol.dispose] = PerceptMemory.prototype.free;
@@ -943,6 +969,10 @@ function handleError(f, args) {
         const idx = addToExternrefTable0(e);
         wasm.__wbindgen_exn_store(idx);
     }
+}
+
+function isLikeNone(x) {
+    return x === undefined || x === null;
 }
 
 function passArray8ToWasm0(arg, malloc) {

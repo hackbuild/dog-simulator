@@ -48,18 +48,56 @@ export class Tracker {
 export class PerceptMemory {
     inner;
     eye = new Float64Array(3);
-    obj = new Float64Array(10);
+    obj = new Float64Array(11);
     constructor(o) {
         assertReady(PKG);
-        this.inner = new w.PerceptMemory(Float64Array.from([o.halfFov, o.rangePerSize, o.motionGain, o.motionSpeed, o.nightFloor, o.forgetAfter, o.drift].map(opt)), seedFrom(o.rng));
+        this.inner = new w.PerceptMemory(Float64Array.from([o.halfFov, o.rangePerSize, o.motionGain, o.motionSpeed, o.nightFloor, o.forgetAfter, o.drift, o.linearMotion === undefined ? undefined : +o.linearMotion].map(opt)), seedFrom(o.rng));
     }
+    /**
+     * Updates percept `id` from a sighting at time `t`. The bearing off the
+     * facing is worked out here in JS, so a JS host gets its own trig to the bit.
+     */
     sense(id, eye, facingYaw, s, light, t) {
+        return this.senseAt(undefined, id, eye, facingYaw, s, light, t);
+    }
+    /**
+     * {@link sense} with the memory error drawn from the caller's `normal`
+     * (a standard normal per call, x then z), for a host that shares one
+     * stream. A throw from `normal` leaves the memory as it was.
+     */
+    senseWith(normal, id, eye, facingYaw, s, light, t) {
+        return this.senseAt(normal, id, eye, facingYaw, s, light, t);
+    }
+    senseAt(normal, id, eye, facingYaw, s, light, t) {
         this.eye.set([eye.x, eye.y, eye.z]);
         const v = s.vel ?? { x: 0, y: 0, z: 0 };
-        this.obj.set([s.pos.x, s.pos.y, s.pos.z, v.x, v.y, v.z, s.size, s.occluded ? 1 : 0, s.hidden ? 1 : 0, s.fixed ? 1 : 0]);
-        const r = this.inner.sense(id, this.eye, facingYaw, this.obj, light, t);
+        this.obj.set([s.pos.x, s.pos.y, s.pos.z, v.x, v.y, v.z, s.size, s.occluded ? 1 : 0, s.hidden ? 1 : 0, s.fixed ? 1 : 0, s.boost ?? 0]);
+        const a = Math.atan2(s.pos.x - eye.x, s.pos.z - eye.z) - facingYaw;
+        const ang = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+        const r = this.inner.senseAt(id, this.eye, ang, this.obj, light, t, normal);
         const g = (i) => r[i];
-        return { visible: g(0) === 1, seen: Number.isNaN(g(1)) ? null : g(1), salience: g(2), confidence: g(3), dist: g(4), speed: g(5) };
+        return {
+            visible: g(0) === 1,
+            seen: Number.isNaN(g(1)) ? null : g(1),
+            salience: g(2),
+            confidence: g(3),
+            dist: g(4),
+            speed: g(5),
+            pos: { x: g(6), y: g(7), z: g(8) },
+            vel: { x: g(9), y: g(10), z: g(11) },
+        };
+    }
+    /** Uses the older range rule while `on`, as a host that switches it live does. */
+    setLinearMotion(on) {
+        this.inner.setLinearMotion(on);
+    }
+    /** Forgets where percept `id` was: never seen, no drift error. Its other readings stay until the next sense. */
+    forget(id) {
+        this.inner.forget(id);
+    }
+    /** Drops percept `id` entirely, as for an object that no longer exists. */
+    remove(id) {
+        this.inner.remove(id);
     }
     recall(id, now) {
         const r = this.inner.recall(id, now);

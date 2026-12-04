@@ -72,6 +72,8 @@ export interface VisionOptions {
     forgetAfter?: number;
     /** metres of memory error per square root of a minute unseen (default 0.25) */
     drift?: number;
+    /** the older range rule: `1 + speed` (capped at 3) times the size range, no night loss (default false) */
+    linearMotion?: boolean;
 }
 /** What the caller knows of one object this frame; occlusion is answered by the caller. */
 export interface Sighting {
@@ -81,6 +83,8 @@ export interface Sighting {
     occluded?: boolean;
     hidden?: boolean;
     fixed?: boolean;
+    /** salience added while visible, such as a detector's score */
+    boost?: number;
 }
 /** What {@link PerceptMemory.sense} returns for one object. */
 export interface Percept {
@@ -90,6 +94,9 @@ export interface Percept {
     confidence: number;
     dist: number;
     speed: number;
+    /** where and how fast it was at the last sighting */
+    pos: Vec3;
+    vel: Vec3;
 }
 /** Geometric vision with percept memory that drifts with sqrt(age) (Fiset 2003). */
 export declare class PerceptMemory {
@@ -97,7 +104,24 @@ export declare class PerceptMemory {
     private eye;
     private obj;
     constructor(o: VisionOptions);
+    /**
+     * Updates percept `id` from a sighting at time `t`. The bearing off the
+     * facing is worked out here in JS, so a JS host gets its own trig to the bit.
+     */
     sense(id: number, eye: Vec3, facingYaw: number, s: Sighting, light: number, t: number): Percept;
+    /**
+     * {@link sense} with the memory error drawn from the caller's `normal`
+     * (a standard normal per call, x then z), for a host that shares one
+     * stream. A throw from `normal` leaves the memory as it was.
+     */
+    senseWith(normal: () => number, id: number, eye: Vec3, facingYaw: number, s: Sighting, light: number, t: number): Percept;
+    private senseAt;
+    /** Uses the older range rule while `on`, as a host that switches it live does. */
+    setLinearMotion(on: boolean): void;
+    /** Forgets where percept `id` was: never seen, no drift error. Its other readings stay until the next sense. */
+    forget(id: number): void;
+    /** Drops percept `id` entirely, as for an object that no longer exists. */
+    remove(id: number): void;
     recall(id: number, now: number): {
         pos: Vec3;
         confidence: number;

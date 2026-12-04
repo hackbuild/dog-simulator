@@ -88,11 +88,11 @@
     "senses": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/senses",
-      "commit": "fc4d6bd269e1468103419ed316eee51fa169c3ee",
-      "version": "0.1.10",
+      "commit": "23082eb254c66e59aaec67c188f95be739342cb9",
+      "version": "0.1.11",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
-        "README.md": "ccbc5cbcc9fab407f99a9064b9df29e614ebbfb1fee0072adee40b753b3e369a",
+        "README.md": "8a17b6828060bbbbd8b2b94690841f872bfb1b48b94bd2298a604d8c1694e526",
         "dist/common.d.ts": "8266825fa3359e628458014fc960b1fb8dad87098fa9cca7941a285b650b82b5",
         "dist/common.js": "647e40f0fa33cfde09192b5dba3d5fbb1091a379c41b93464f84d7baedebcfa1",
         "dist/grid.d.ts": "16b605a813c268539e365cb6fec9d40e26aa07796890ee1cbb8b5f9c52abe568",
@@ -113,15 +113,15 @@
         "dist/smell.js": "2ca93cb47dea7797b28d65c7069416875dd4e6c0ab2599b7477860b7682b421c",
         "dist/three.d.ts": "1bb19ff77361290c19655e906ed45518ed6f52291211afce03bdce6e4d4a6c45",
         "dist/three.js": "73b10cc18a07a8956229911aa6a6344a3536f1f5b0b5e56bb75033e76ddfddeb",
-        "dist/tracking.d.ts": "7b8921d365341934c2ebb69e028d5d3d1dcf59efb1330ffd6b16f3e932db7d3c",
-        "dist/tracking.js": "e16059ee565fa530405ff5136adec9459a5ba9af401540632646e8c520e02a07",
+        "dist/tracking.d.ts": "bb7534f131d4589a2db409daabeeac99c0df175b39fb7e420b1b43470321e5a1",
+        "dist/tracking.js": "2375683623f286048dec03bf836735a92db510c72a2c4414c91fc845dee6871d",
         "dist/wasm/inline.d.ts": "58a1cdd455eda64e0f51fe27ed1cbff25dd193d4d033fb9364725cb03248e87f",
-        "dist/wasm/inline.js": "13b7bafba444eaf915c1c243dbc79f2b031652fc812b45c49b5e6df9d6358915",
-        "dist/wasm/senses.d.ts": "53e4bcbbe97ca4c964e9196ce28d51c261990622ee0cbfc675934c305a89e73f",
-        "dist/wasm/senses.js": "635dbad0508e138c0c151576df44d5d7fc7d10ad73726053564542ca915c8156",
-        "dist/wasm/senses_bg.wasm": "4e8f9937f64bf24f292e0a34ca8956cc814f5778d864860675718bb7ce86318a",
-        "dist/wasm/senses_bg.wasm.d.ts": "89633b15c589ba838d110c611d0a88795e1cce44ab6a725b4be9b2e7f0c95c7f",
-        "package.json": "204693381c580502b1d38bd30139dc2c95d3a490f455f5e16e50cde19f7f6071"
+        "dist/wasm/inline.js": "7884a40983d61f1dbd46dc6982cfbde0fb89a692a73e74551329f15a60b25256",
+        "dist/wasm/senses.d.ts": "0698da0e6929286f122b5cabdcdee1e52261d325767aee7288b02a0d90ca659c",
+        "dist/wasm/senses.js": "d78b36a32f8b43ef475e03d988af8ab40c505fb8ac87f7ec1627684ef5833a0f",
+        "dist/wasm/senses_bg.wasm": "6f803c5a3fe8f51b7e78a3eb970287a4d7f804efe86da9ae5cb6232122ebb4a9",
+        "dist/wasm/senses_bg.wasm.d.ts": "dd20e4fe31519c24306f47bf616a7b10adf550f1ed765d52cfa1cc25696287c7",
+        "package.json": "d91b084a941818a97a28a2f609b1ab38bc05e9a28e82e305af2e0d86c0f5eb6a"
       }
     },
     "drives": {
@@ -243,8 +243,8 @@
     "agents-views": {
       "repo": "hackbuild/hackbuild-agents",
       "path": "packages/agents-views",
-      "commit": "fc4d6bd269e1468103419ed316eee51fa169c3ee",
-      "version": "0.3.5",
+      "commit": "23082eb254c66e59aaec67c188f95be739342cb9",
+      "version": "0.3.6",
       "files": {
         "LICENSE": "23d0dbb979a14bf6224315a5ad18e04b1f8e6079d14c8c2e5d7902f353ec8ecb",
         "README.md": "b41a7f7aa88ceaeccdaca14236e1ba609a56f026f8b4654595630d7ec2e9916b",
@@ -271,8 +271,8 @@
         "dist/yard.d.ts": "7508534c95be9bb6802ea847bc3d2ee075febf1d14a5cdecfd0cff94723b462b",
         "dist/yard.js": "2a3698de4753c7a0885f78daa4f228ca9a59f204d261267001156922ad296118",
         "dist/yard/scope.d.ts": "7629e911f937176b76570d67358d6836b546fbf632f7a837eb94435c42258bd8",
-        "dist/yard/scope.js": "9ebd3c3c1e35ec833373553b6bd1565e8d01c0a7c4d448660252776ec984851a",
-        "package.json": "cfa41744bbdd0fa12cf3d1148d486b4090ae4e90ee5b988d025c2e1580af445f"
+        "dist/yard/scope.js": "7589fb0bc37494554e27294714ab920d5f4e3855f88cb36aa4d790988b1850b0",
+        "package.json": "a7e7732086bccc1d710242bbe3d4d2912c9b20b2a6fad2f1f3ef4de88f678aad"
       }
     },
     "organic": {

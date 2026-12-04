@@ -594,3 +594,18 @@ goes to the bowl, measured). 101 of 101 runs and plume-search match to
 the bit. A sniff rate of 0.9 differs in plume-search; a bout rate of
 0.8 differs in 8 public runs.
 
+Step 7e, 2026-12-04. The dog's percepts and remembered positions are
+@hackbuild/senses PerceptMemory on the yard's stream (senses 0.1.11,
+agents-views 0.3.6). Two runs were added and recorded on agents-views
+0.3.5 in all three variants. fetch-classic: a long fetch with the
+organic layer off, so the older vision range rule and no memory drift.
+fetch-lost: the ball moves in flight to a far corner, so the dog runs
+to where it last saw it, searches and forgets it (at 11.5 s, measured).
+107 of 107 runs match to the bit. Dropping the bowl and bed as fixed
+landmarks differs in 24 of 24 public runs, recall without drift in 15,
+a give up that keeps the library's memory in fetch-lost. Not caught by
+any run: the older range rule switched off (the dog chases the ball and
+stays within 13.9 m of it, where both rules see it; the rules part at
+16.2 m, computed) and the detector's salience boost (no run loads the
+detector). The library's own test covers both.
+
