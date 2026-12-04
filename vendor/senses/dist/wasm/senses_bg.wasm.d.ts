@@ -14,6 +14,7 @@ export const goldenTrace: (a: number) => [number, number];
 export const loom_forget: (a: number, b: number) => void;
 export const loom_new: (a: number, b: number, c: number, d: number) => number;
 export const loom_observe: (a: number, b: number, c: number, d: number, e: number) => number;
+export const loom_setTau: (a: number, b: number) => void;
 export const occupancygrid_at: (a: number, b: number, c: number) => number;
 export const occupancygrid_bump: (a: number, b: number, c: number) => void;
 export const occupancygrid_canStand: (a: number, b: number, c: number) => number;

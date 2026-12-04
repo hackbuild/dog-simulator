@@ -41,6 +41,13 @@ export class Loom {
         const ret = wasm.loom_observe(this.__wbg_ptr, id, size, dist, now);
         return ret;
     }
+    /**
+     * Sets the startle threshold, seconds; a host that scales it by temperament calls this each frame.
+     * @param {number} tau
+     */
+    setTau(tau) {
+        wasm.loom_setTau(this.__wbg_ptr, tau);
+    }
 }
 if (Symbol.dispose) Loom.prototype[Symbol.dispose] = Loom.prototype.free;
 

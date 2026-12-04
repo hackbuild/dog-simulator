@@ -82,6 +82,14 @@ Trace rows: one every 0.25 sim s, columns in `list.mjs` `COLS`, rounded to
 
 ## Trace changes
 
+### 2026-12-03, the yard onto the libraries, step 7a
+
+- agents-views 0.3.1 runs looming on @hackbuild/senses Looming (senses
+  0.1.6, with a live threshold) and loads the senses wasm at boot. All
+  76 runs match with probes checked (measured, both pages built fresh,
+  the stub page booted with no page error first); half the threshold
+  differs in choice-herder and memory-goal.
+
 ### 2026-12-03, the yard onto the libraries, step 6
 
 - agents-views 0.3.0 runs the yard's springs, noise and samplers on

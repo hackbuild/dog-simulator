@@ -10,6 +10,10 @@ export class Loom {
      * The tau of a startle, or NaN.
      */
     observe(id: number, size: number, dist: number, now: number): number;
+    /**
+     * Sets the startle threshold, seconds; a host that scales it by temperament calls this each frame.
+     */
+    setTau(tau: number): void;
 }
 
 export class OccupancyGrid {
@@ -169,6 +173,7 @@ export interface InitOutput {
     readonly loom_forget: (a: number, b: number) => void;
     readonly loom_new: (a: number, b: number, c: number, d: number) => number;
     readonly loom_observe: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly loom_setTau: (a: number, b: number) => void;
     readonly occupancygrid_at: (a: number, b: number, c: number) => number;
     readonly occupancygrid_bump: (a: number, b: number, c: number) => void;
     readonly occupancygrid_canStand: (a: number, b: number, c: number) => number;
