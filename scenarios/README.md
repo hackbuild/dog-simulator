@@ -574,3 +574,12 @@ was not judged; screenshots were looked at as stills only.
 - Other failing expectations: stroll-follow (dog within 3 m for under 80
   percent of the walk), phone-nudge (no nudge in 45 s), bench-sit (the dog
   brings the ball, which stands the human up by design).
+
+Step 7c, 2026-12-04. The scent plume, the wind and the ground trail are
+@hackbuild/senses OdourField on the yard's stream (senses 0.1.9,
+agents-views 0.3.4). 101 of 101 runs match with probes checked.
+reunion-errand, choice-argmax and memory-goal were recorded again:
+every row, probe and event is unchanged and only the hash moved,
+because Rust's exp and V8's Math.exp differ in the last bit on about 7
+of 20,000 concentration queries (measured). A puff rate of 0.9 differs
+in scent-trail and fetch-roundtrip.

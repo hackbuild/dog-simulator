@@ -60,8 +60,20 @@ export class OdourField {
     constructor(opts: Float64Array, seed: number);
     puffConcentration(x: number, z: number): number;
     puffs(): Float64Array;
+    /**
+     * Multiplies the whole trail by `k`, for a host that works out its own decay factor.
+     */
+    scaleTrail(k: number): void;
     setPuffRate(rate: number): void;
     setWind(speed: number, meander: number): void;
+    /**
+     * Starts the wind's noise again from the caller's stream.
+     */
+    startWindWith(draw: any): void;
+    /**
+     * `step` drawing from the caller's stream; a throw leaves the field as it was.
+     */
+    stepWith(dt: number, sources: Float64Array, draw: any): void;
     /**
      * `sources`: id, x, z, strength per source.
      */
@@ -71,6 +83,10 @@ export class OdourField {
      */
     trailDirection(x: number, z: number, prev_x: number, prev_z: number): Float64Array;
     trail(): Float32Array;
+    /**
+     * The wind's heading in radians; kept when the wind speed is 0.
+     */
+    windAngle(): number;
     wind(): Float64Array;
     readonly puffCount: number;
 }
@@ -200,12 +216,16 @@ export interface InitOutput {
     readonly odourfield_puffConcentration: (a: number, b: number, c: number) => number;
     readonly odourfield_puffCount: (a: number) => number;
     readonly odourfield_puffs: (a: number) => [number, number];
+    readonly odourfield_scaleTrail: (a: number, b: number) => void;
     readonly odourfield_setPuffRate: (a: number, b: number) => void;
     readonly odourfield_setWind: (a: number, b: number, c: number) => void;
+    readonly odourfield_startWindWith: (a: number, b: any) => [number, number];
     readonly odourfield_step: (a: number, b: number, c: number, d: number) => void;
+    readonly odourfield_stepWith: (a: number, b: number, c: number, d: number, e: any) => [number, number];
     readonly odourfield_trail: (a: number) => [number, number];
     readonly odourfield_trailDirection: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly odourfield_wind: (a: number) => [number, number];
+    readonly odourfield_windAngle: (a: number) => number;
     readonly perceptmemory_new: (a: number, b: number, c: number) => number;
     readonly perceptmemory_recall: (a: number, b: number, c: number) => [number, number];
     readonly perceptmemory_sense: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number, number];
@@ -231,6 +251,8 @@ export interface InitOutput {
     readonly tracker_new: (a: number) => number;
     readonly tracker_setWaypoint: (a: number, b: number, c: number) => void;
     readonly tracker_step: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
+    readonly __wbindgen_exn_store: (a: number) => void;
+    readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

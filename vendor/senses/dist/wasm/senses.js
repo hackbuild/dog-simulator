@@ -285,6 +285,13 @@ export class OdourField {
         return v1;
     }
     /**
+     * Multiplies the whole trail by `k`, for a host that works out its own decay factor.
+     * @param {number} k
+     */
+    scaleTrail(k) {
+        wasm.odourfield_scaleTrail(this.__wbg_ptr, k);
+    }
+    /**
      * @param {number} rate
      */
     setPuffRate(rate) {
@@ -296,6 +303,30 @@ export class OdourField {
      */
     setWind(speed, meander) {
         wasm.odourfield_setWind(this.__wbg_ptr, speed, meander);
+    }
+    /**
+     * Starts the wind's noise again from the caller's stream.
+     * @param {any} draw
+     */
+    startWindWith(draw) {
+        const ret = wasm.odourfield_startWindWith(this.__wbg_ptr, draw);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * `step` drawing from the caller's stream; a throw leaves the field as it was.
+     * @param {number} dt
+     * @param {Float64Array} sources
+     * @param {any} draw
+     */
+    stepWith(dt, sources, draw) {
+        const ptr0 = passArrayF64ToWasm0(sources, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.odourfield_stepWith(this.__wbg_ptr, dt, ptr0, len0, draw);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
     }
     /**
      * `sources`: id, x, z, strength per source.
@@ -329,6 +360,14 @@ export class OdourField {
         var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
         return v1;
+    }
+    /**
+     * The wind's heading in radians; kept when the wind speed is 0.
+     * @returns {number}
+     */
+    windAngle() {
+        const ret = wasm.odourfield_windAngle(this.__wbg_ptr);
+        return ret;
     }
     /**
      * @returns {Float64Array}
@@ -738,6 +777,10 @@ function __wbg_get_imports() {
         __wbg___wbindgen_throw_41e9ee4f547fc59a: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_call_09eeb7d2bdd1c3a7: function() { return handleError(function (arg0, arg1) {
+            const ret = arg0.call(arg1);
+            return ret;
+        }, arguments); },
         __wbindgen_init_externref_table: function() {
             const table = wasm.__wbindgen_externrefs;
             const offset = table.grow(4);
@@ -775,6 +818,12 @@ const SnifferFinalization = (typeof FinalizationRegistry === 'undefined')
 const TrackerFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_tracker_free(ptr, 1));
+
+function addToExternrefTable0(obj) {
+    const idx = wasm.__externref_table_alloc();
+    wasm.__wbindgen_externrefs.set(idx, obj);
+    return idx;
+}
 
 function _assertClass(instance, klass) {
     if (!(instance instanceof klass)) {
@@ -823,6 +872,15 @@ function getUint8ArrayMemory0() {
         cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
     }
     return cachedUint8ArrayMemory0;
+}
+
+function handleError(f, args) {
+    try {
+        return f.apply(this, args);
+    } catch (e) {
+        const idx = addToExternrefTable0(e);
+        wasm.__wbindgen_exn_store(idx);
+    }
 }
 
 function passArray8ToWasm0(arg, malloc) {

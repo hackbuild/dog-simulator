@@ -42,7 +42,14 @@ export declare class OdourField {
     constructor(o: OdourOptions);
     setWind(speed: number, meander: number): void;
     setPuffRate(rate: number): void;
+    private pack;
     step(dt: number, sources: OdourSource[]): void;
+    /**
+     * `step` drawing from `rng`, a stream the host shares with its other systems, in the order the wind's
+     * noise, then per new puff its two offsets and its two starting noises, then per puff from the last
+     * its two noise steps. A throw from `rng` leaves the field as it was.
+     */
+    stepWith(rng: Rng, dt: number, sources: OdourSource[]): void;
     clearPuffs(): void;
     concentration(x: number, z: number): number;
     puffConcentration(x: number, z: number): number;
@@ -50,6 +57,10 @@ export declare class OdourField {
     deposit(x: number, z: number, amount: number, now: number): void;
     /** Fades the trail by `elapsed / halflife` halvings. */
     decayTrail(elapsed: number, halflife: number): void;
+    /** Starts the wind's noise again from `rng` (one Gaussian, two draws), for a host that made its wind on its own stream. */
+    startWindWith(rng: Rng): void;
+    /** Multiplies the whole trail by `k`, for a host that works out its own decay factor. */
+    scaleTrail(k: number): void;
     trailDirection(x: number, z: number, prev?: {
         x: number;
         z: number;
@@ -60,6 +71,8 @@ export declare class OdourField {
     /** x, z, age, mass per puff */
     puffs(): Float64Array;
     get puffCount(): number;
+    /** The wind's heading in radians, meandering about `windHeading`; kept when the wind speed is 0. */
+    get windAngle(): number;
     wind(): {
         x: number;
         z: number;
