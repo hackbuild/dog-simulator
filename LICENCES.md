@@ -26,6 +26,7 @@ not say, and nobody has checked. Hashes and sizes are in `assets.lock.json`.
 | `vendor/tunables`, `vendor/senses`, `vendor/drives`, `vendor/cameras` | MIT; built packages of hackbuild/hackbuild-agents at the commit in `vendor/lock.json`, bundled into the app build |
 | `vendor/scenario` | MIT; built package of hackbuild/hackbuild-agents, used by the scenario runner only, never bundled |
 | `vendor/gait` | MIT; built package of hackbuild/hackbuild-motion at the commit in `vendor/lock.json` |
+| `vendor/organic` | MIT; built package of hackbuild/hackbuild-motion at the commit in `vendor/lock.json`, bundled into the app build (the yard's springs, noise and samplers since agents-views 0.3.0) |
 | `vendor/motion-net` | MIT, clean room. Built package of hackbuild/hackbuild-motion at babcc9f (2026-11-23), bundled into the app build. hackbuild-motion removed the earlier CC-BY-NC package in a88ea62 and wrote the replacement from a functional specification and the published paper (a509079, engine layer babcc9f), by builders who did not read the CC-BY-NC code. The package holds no weights. |
 
 The public build embeds the three files in `app/assets/`; Pages publishes it.

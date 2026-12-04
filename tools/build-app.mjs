@@ -61,7 +61,7 @@ export function licenceComment() {
   const parts = [
     "dog-simulator, one self contained file. App code MIT (https://github.com/hackbuild/dog-simulator, LICENSE).",
     "Full list: LICENCES.md. The neural gait weights (CC-BY-NC-4.0) are fetched at run time and are not in this file.",
-    "Bundled: three.js (MIT, see its header in the script), @hackbuild/gait, motion-net, tunables, senses, drives, cameras (MIT),",
+    "Bundled: three.js (MIT, see its header in the script), @hackbuild/gait, motion-net, organic, tunables, senses, drives, cameras (MIT),",
     "@dimforge/rapier3d-compat (Apache-2.0), the hack.build design system @virgilvox/hackbuild-ui 0.9.2 (MIT, its class layer and vanilla entry), @hackbuild/weights 0.1.0 (MIT),",
     "fonts IBM Plex Mono, VT323 and Libre Baskerville (OFL-1.1), Permanent Marker and Special Elite (Apache-2.0),",
     "Quaternius Universal Animation Library clips (CC0-1.0).",

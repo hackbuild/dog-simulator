@@ -76,4 +76,10 @@ if (argv[0] === "--check") {
   if (argv[0] === "--add") copy(argv[1], argv[2]);
   else for (const [name, e] of Object.entries(lock.packages)) copy(e.repo.split("/")[1], name);
   writeFileSync(LOCK, JSON.stringify(lock, null, 2) + "\n");
+  // the app's package.json names each vendored package at the version vendored, so it never reads stale;
+  // run npm install after, which links the workspaces again and rewrites package-lock.json
+  const rootPj = join(ROOT, "package.json");
+  const rp = JSON.parse(readFileSync(rootPj, "utf8"));
+  for (const [name, e] of Object.entries(lock.packages)) for (const k of ["dependencies", "devDependencies"]) if (rp[k] && rp[k][`@hackbuild/${name}`] !== undefined) rp[k][`@hackbuild/${name}`] = e.version;
+  writeFileSync(rootPj, JSON.stringify(rp, null, 2) + "\n");
 }

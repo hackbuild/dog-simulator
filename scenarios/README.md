@@ -82,6 +82,23 @@ Trace rows: one every 0.25 sim s, columns in `list.mjs` `COLS`, rounded to
 
 ## Trace changes
 
+### 2026-12-03, the yard onto the libraries, step 6
+
+- agents-views 0.3.0 runs the yard's springs, noise and samplers on
+  @hackbuild/organic (vendored from hackbuild-motion). The yard's kernel
+  was aligned with the library's first (agents cbf8101); every set
+  recorded again on that build came out byte for byte the same, so no
+  golden moved. On 0.3.0 all 76 runs match with probes and fired events
+  checked (measured, both pages built fresh). The kernel's noise feeds
+  body sway, which no row or probe holds, so the two kernels were also
+  run side by side on one seeded stream: 1,684,016 values, no
+  difference (measured). With exact springs (Math.exp) in place of the
+  yard's fast ones, fetch-roundtrip differs.
+- tools/test/lockstep-diff.test.mjs holds the comparison to its rows,
+  hash, probes and fired events; it fails on the comparison before.
+- package.json names every vendored package at its vendored version;
+  tools/vendor-libs.mjs writes them.
+
 ### 2026-12-03, the yard onto the libraries, step 5, and probes checked
 
 - `compare` checked the trace rows and the hash only; probes and fired
