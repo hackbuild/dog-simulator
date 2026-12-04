@@ -96,13 +96,24 @@ export declare class Sniffer {
         x: number;
         z: number;
     }): boolean;
+    /**
+     * The sniff clock alone on `rng` (a bout's length, then the gap to the next bout): true when a sniff is
+     * due, and the caller samples both nostrils and calls `take`. A throw from `rng` leaves the clock as it was.
+     */
+    clockWith(rng: Rng, dt: number, active: boolean): boolean;
+    /** One sniff's nostril readings; true on a whiff (above 0.03 and 1.4 times the running mean). */
+    take(now: number, left: number, right: number): boolean;
+    /** Sets the sniff rate and the bout rate, in Hz. */
+    setRates(sniffHz: number, boutHz: number): void;
     whiff(now: number, window?: number): boolean;
+    /** The last sniff's readings, the running mean, the last whiff's time, and the seconds left in the bout (0 between bouts). */
     state(): {
         left: number;
         right: number;
         conc: number;
         mean: number;
         whiffT: number;
+        inBout: number;
     };
     /** Frees the wasm memory now, before the garbage collector would; the object is unusable after. */
     free(): void;

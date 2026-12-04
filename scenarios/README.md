@@ -583,3 +583,14 @@ every row, probe and event is unchanged and only the hash moved,
 because Rust's exp and V8's Math.exp differ in the last bit on about 7
 of 20,000 concentration queries (measured). A puff rate of 0.9 differs
 in scent-trail and fetch-roundtrip.
+
+Step 7d, 2026-12-04. The sniff clock, the whiff test and the plume
+search are @hackbuild/senses Sniffer and Tracker on the yard's stream
+(senses 0.1.10, agents-views 0.3.5). No run depended on the sniff rate,
+so plume-search was added and recorded on agents-views 0.3.4 in all
+three variants: a 30 s goal holds the dog to sniffing with no trail,
+and the tracker surges and casts (seed 5; seeds 2 and 8 also do, seed 3
+goes to the bowl, measured). 101 of 101 runs and plume-search match to
+the bit. A sniff rate of 0.9 differs in plume-search; a bout rate of
+0.8 differs in 8 public runs.
+

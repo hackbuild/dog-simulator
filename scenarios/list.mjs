@@ -142,6 +142,19 @@ export const SCENARIOS = [
     expect: [{ label: "started on the squirrel's trail after the chase: the sniff search reaches its decide phase", check: (R, rows, probes) => probes.some(([, m]) => m === "decide") }],
   },
   {
+    // a search in the air plume: from 3 s a 30 s goal holds the dog to sniffing with no trail to follow, so the tracker casts
+    // crosswind and surges upwind on whiffs from the bowl and the human. Probes the tracker's mode and
+    // the last whiff's time, so the sniff clock, the whiff test and the tracking all show in the golden
+    // (step 7d of moving the yard onto the libraries)
+    name: "plume-search", seed: 5, seconds: 40,
+    actions: [{ at: 3, js: "h.brain.sn = null; h.brain.pending = null; h.brain.setGoal('sniff', 30); h.brain.set('sniff', 'scenario: the plume');" }],
+    probes: [{ every: 0.25, js: "[h.brain.cur, h.brain.sn ? h.brain.sn.mode : '']" }],
+    expect: [
+      { label: "the search surges upwind on a whiff", check: (R, rows, probes) => probes.some(([, p]) => p[1] === "surge") },
+      { label: "and casts crosswind when the scent is lost", check: (R, rows, probes) => probes.some(([, p]) => p[1] === "cast") },
+    ],
+  },
+  {
     // the first squirrel comes at 25 s in every run, mid walk, and a chase with the way back costs
     // 12 to 18 s of the 55 s walk (seeds 2, 3, 9, 21, measured); this scenario measures following, so
     // the squirrel is held off until the walk is over (scenarios/README.md, findings)

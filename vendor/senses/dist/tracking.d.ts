@@ -8,7 +8,11 @@ import { type Vec3 } from "./common.js";
 import { OdourField, Sniffer } from "./smell.js";
 /** The mode of a {@link Tracker}: decide over a trail, follow it, surge upwind or cast crosswind. */
 export type TrackMode = "decide" | "trail" | "surge" | "cast";
-/** One tracker step: the mode, the waypoint to walk to, its speed and stop distance. */
+/**
+ * One tracker step: the mode after it, the waypoint to walk to this step, its speed and stop distance. When a
+ * decision ends, the step still walks to the deciding waypoint at the deciding speed; the new mode makes its
+ * own waypoint next step.
+ */
 export interface TrackStep {
     mode: TrackMode;
     waypoint: {
@@ -26,10 +30,25 @@ export declare class Tracker {
     constructor(o: {
         rng: Rng;
     });
+    /** One step; the ground scent is read at `pos`. */
     step(field: OdourField, sniffer: Sniffer, dt: number, now: number, pos: {
         x: number;
         z: number;
     }, heading: number, arrived: boolean): TrackStep;
+    /** Starts a new search, casting, its first side drawn from `rng` (one draw). */
+    startWith(rng: Rng): void;
+    /**
+     * `step` drawing from `rng`, with the host's own ground readings: `ground.find` to start deciding over a
+     * trail (above 0.08), `ground.keep` to keep following one (0.03 and up). While deciding a waypoint draws
+     * two numbers and the decision time three. A throw from `rng` leaves the tracker as it was.
+     */
+    stepWith(rng: Rng, field: OdourField, sniffer: Sniffer, dt: number, now: number, pos: {
+        x: number;
+        z: number;
+    }, heading: number, arrived: boolean, ground: {
+        find: number;
+        keep: number;
+    }): TrackStep;
     /** Replaces the waypoint, for a caller that keeps it out of obstacles. */
     setWaypoint(x: number, z: number): void;
     /** Frees the wasm memory now, before the garbage collector would; the object is unusable after. */

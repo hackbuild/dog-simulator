@@ -610,6 +610,20 @@ export class Sniffer {
         wasm.__wbg_sniffer_free(ptr, 0);
     }
     /**
+     * The sniff clock on the caller's stream; true when a sniff is due. A throw leaves the clock as it was.
+     * @param {number} dt
+     * @param {boolean} active
+     * @param {any} draw
+     * @returns {boolean}
+     */
+    clockWith(dt, active, draw) {
+        const ret = wasm.sniffer_clockWith(this.__wbg_ptr, dt, active, draw);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] !== 0;
+    }
+    /**
      * @param {number} sniff_hz
      * @param {number} bout_hz
      * @param {number} seed
@@ -628,7 +642,7 @@ export class Sniffer {
         wasm.sniffer_setRates(this.__wbg_ptr, sniff_hz, bout_hz);
     }
     /**
-     * `[left, right, mean of both, running mean, last whiff time]`
+     * `[left, right, mean of both, running mean, last whiff time, seconds left in the bout]`
      * @returns {Float64Array}
      */
     state() {
@@ -636,6 +650,17 @@ export class Sniffer {
         var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
         return v1;
+    }
+    /**
+     * One sniff's nostril readings; true on a whiff.
+     * @param {number} now
+     * @param {number} left
+     * @param {number} right
+     * @returns {boolean}
+     */
+    take(now, left, right) {
+        const ret = wasm.sniffer_take(this.__wbg_ptr, now, left, right);
+        return ret !== 0;
     }
     /**
      * @param {OdourField} field
@@ -691,6 +716,43 @@ export class Tracker {
      */
     setWaypoint(x, z) {
         wasm.tracker_setWaypoint(this.__wbg_ptr, x, z);
+    }
+    /**
+     * Starts a new search, its first side drawn from the caller's stream.
+     * @param {any} draw
+     */
+    startWith(draw) {
+        const ret = wasm.tracker_startWith(this.__wbg_ptr, draw);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * `step` with the caller's ground readings (`ground_find` to find a trail, `ground_keep` to keep one)
+     * and stream; the same array as `step`. A throw leaves the tracker as it was.
+     * @param {OdourField} field
+     * @param {Sniffer} sniffer
+     * @param {number} dt
+     * @param {number} now
+     * @param {number} x
+     * @param {number} z
+     * @param {number} heading
+     * @param {boolean} arrived
+     * @param {number} ground_find
+     * @param {number} ground_keep
+     * @param {any} draw
+     * @returns {Float64Array}
+     */
+    stepWith(field, sniffer, dt, now, x, z, heading, arrived, ground_find, ground_keep, draw) {
+        _assertClass(field, OdourField);
+        _assertClass(sniffer, Sniffer);
+        const ret = wasm.tracker_stepWith(this.__wbg_ptr, field.__wbg_ptr, sniffer.__wbg_ptr, dt, now, x, z, heading, arrived, ground_find, ground_keep, draw);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
     }
     /**
      * `[mode, has waypoint, wx, wz, speed, stop distance, done, changed]`;

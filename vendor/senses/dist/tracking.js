@@ -8,6 +8,10 @@ import * as w from "./wasm/senses.js";
 import { opt, PKG } from "./common.js";
 import { OdourField, Sniffer } from "./smell.js";
 const MODES = ["decide", "trail", "surge", "cast"];
+function trackStep(r) {
+    const g = (i) => r[i];
+    return { mode: MODES[g(0)], waypoint: g(1) ? { x: g(2), z: g(3) } : null, speed: g(4), stopDist: g(5), done: g(6) === 1, changed: g(7) === 1 };
+}
 /** Scent tracking: decide over a ground trail, follow it, surge upwind on whiffs, cast crosswind on a loss. */
 export class Tracker {
     inner;
@@ -15,10 +19,21 @@ export class Tracker {
         assertReady(PKG);
         this.inner = new w.Tracker(seedFrom(o.rng));
     }
+    /** One step; the ground scent is read at `pos`. */
     step(field, sniffer, dt, now, pos, heading, arrived) {
-        const r = this.inner.step(field.inner, sniffer.inner, dt, now, pos.x, pos.z, heading, arrived);
-        const g = (i) => r[i];
-        return { mode: MODES[g(0)], waypoint: g(1) ? { x: g(2), z: g(3) } : null, speed: g(4), stopDist: g(5), done: g(6) === 1, changed: g(7) === 1 };
+        return trackStep(this.inner.step(field.inner, sniffer.inner, dt, now, pos.x, pos.z, heading, arrived));
+    }
+    /** Starts a new search, casting, its first side drawn from `rng` (one draw). */
+    startWith(rng) {
+        this.inner.startWith(rng);
+    }
+    /**
+     * `step` drawing from `rng`, with the host's own ground readings: `ground.find` to start deciding over a
+     * trail (above 0.08), `ground.keep` to keep following one (0.03 and up). While deciding a waypoint draws
+     * two numbers and the decision time three. A throw from `rng` leaves the tracker as it was.
+     */
+    stepWith(rng, field, sniffer, dt, now, pos, heading, arrived, ground) {
+        return trackStep(this.inner.stepWith(field.inner, sniffer.inner, dt, now, pos.x, pos.z, heading, arrived, ground.find, ground.keep, rng));
     }
     /** Replaces the waypoint, for a caller that keeps it out of obstacles. */
     setWaypoint(x, z) {

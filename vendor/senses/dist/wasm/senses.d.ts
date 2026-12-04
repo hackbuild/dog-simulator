@@ -143,12 +143,20 @@ export class Saliency {
 export class Sniffer {
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * The sniff clock on the caller's stream; true when a sniff is due. A throw leaves the clock as it was.
+     */
+    clockWith(dt: number, active: boolean, draw: any): boolean;
     constructor(sniff_hz: number, bout_hz: number, seed: number);
     setRates(sniff_hz: number, bout_hz: number): void;
     /**
-     * `[left, right, mean of both, running mean, last whiff time]`
+     * `[left, right, mean of both, running mean, last whiff time, seconds left in the bout]`
      */
     state(): Float64Array;
+    /**
+     * One sniff's nostril readings; true on a whiff.
+     */
+    take(now: number, left: number, right: number): boolean;
     tick(field: OdourField, dt: number, now: number, active: boolean, nx: number, nz: number, sx: number, sz: number): boolean;
     whiff(now: number, window: number): boolean;
 }
@@ -158,6 +166,15 @@ export class Tracker {
     [Symbol.dispose](): void;
     constructor(seed: number);
     setWaypoint(x: number, z: number): void;
+    /**
+     * Starts a new search, its first side drawn from the caller's stream.
+     */
+    startWith(draw: any): void;
+    /**
+     * `step` with the caller's ground readings (`ground_find` to find a trail, `ground_keep` to keep one)
+     * and stream; the same array as `step`. A throw leaves the tracker as it was.
+     */
+    stepWith(field: OdourField, sniffer: Sniffer, dt: number, now: number, x: number, z: number, heading: number, arrived: boolean, ground_find: number, ground_keep: number, draw: any): Float64Array;
     /**
      * `[mode, has waypoint, wx, wz, speed, stop distance, done, changed]`;
      * mode 0 decide, 1 trail, 2 surge, 3 cast.
@@ -242,15 +259,19 @@ export interface InitOutput {
     readonly saliency_shift: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly saliency_update: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly saliency_winner: (a: number) => [number, number];
+    readonly sniffer_clockWith: (a: number, b: number, c: number, d: any) => [number, number, number];
     readonly sniffer_new: (a: number, b: number, c: number) => number;
     readonly sniffer_setRates: (a: number, b: number, c: number) => void;
     readonly sniffer_state: (a: number) => [number, number];
+    readonly sniffer_take: (a: number, b: number, c: number, d: number) => number;
     readonly sniffer_tick: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly sniffer_whiff: (a: number, b: number, c: number) => number;
     readonly timeToContact: (a: number, b: number, c: number) => number;
     readonly tracker_new: (a: number) => number;
     readonly tracker_setWaypoint: (a: number, b: number, c: number) => void;
+    readonly tracker_startWith: (a: number, b: any) => [number, number];
     readonly tracker_step: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
+    readonly tracker_stepWith: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: any) => [number, number, number, number];
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
