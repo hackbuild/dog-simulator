@@ -55,6 +55,7 @@ export const saliency_mapHeight: (a: number) => number;
 export const saliency_mapWidth: (a: number) => number;
 export const saliency_new: (a: number, b: number, c: number) => [number, number, number];
 export const saliency_ready: (a: number, b: number) => number;
+export const saliency_setGain: (a: number, b: number) => void;
 export const saliency_shift: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
 export const saliency_update: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
 export const saliency_winner: (a: number) => [number, number];

@@ -108,6 +108,10 @@ export class Saliency {
     constructor(opts: Float64Array, seed: number);
     ready(now: number): boolean;
     /**
+     * Sets the gain on the summed channels, as a host that tunes it live does.
+     */
+    setGain(gain: number): void;
+    /**
      * `[x, y, value, px, py, pz, object]` (object -1 for the ground), or empty.
      */
     shift(now: number, camera: Float64Array, objects: Float64Array, arousal: number): Float64Array;
@@ -214,6 +218,7 @@ export interface InitOutput {
     readonly saliency_mapWidth: (a: number) => number;
     readonly saliency_new: (a: number, b: number, c: number) => [number, number, number];
     readonly saliency_ready: (a: number, b: number) => number;
+    readonly saliency_setGain: (a: number, b: number) => void;
     readonly saliency_shift: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly saliency_update: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly saliency_winner: (a: number) => [number, number];

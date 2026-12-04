@@ -498,6 +498,13 @@ export class Saliency {
         return ret !== 0;
     }
     /**
+     * Sets the gain on the summed channels, as a host that tunes it live does.
+     * @param {number} gain
+     */
+    setGain(gain) {
+        wasm.saliency_setGain(this.__wbg_ptr, gain);
+    }
+    /**
      * `[x, y, value, px, py, pz, object]` (object -1 for the ground), or empty.
      * @param {number} now
      * @param {Float64Array} camera

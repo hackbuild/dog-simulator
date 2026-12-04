@@ -6,7 +6,7 @@ import { assertReady } from "./load.js";
 import { seedFrom } from "./scalar.js";
 import * as w from "./wasm/senses.js";
 import { opt, PKG } from "./common.js";
-/** A camera at a point looking along yaw (0 is +Z) and pitch (up positive). */
+/** A camera at a point looking along yaw (0 is +Z) and pitch (up positive), both radians; `fov` is the vertical field of view in degrees, as three's camera holds it. */
 export function cameraLook(pos, yaw, pitch, fov, aspect, near = 0.05, far = 100) {
     assertReady(PKG);
     return w.cameraLook(pos.x, pos.y, pos.z, yaw, pitch, fov, aspect, near, far);
@@ -32,6 +32,10 @@ export class Saliency {
     }
     map() {
         return this.inner.map();
+    }
+    /** Sets the gain on the summed channels, as a host that tunes it live does. */
+    setGain(gain) {
+        this.inner.setGain(gain);
     }
     /** Top down bias for the next update: `weight * exp(-d^2 / 6)` around the point's projection. */
     biasPoint(p, weight) {

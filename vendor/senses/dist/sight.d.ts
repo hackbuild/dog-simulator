@@ -11,7 +11,7 @@ import { type Vec3 } from "./common.js";
  * `cameraFromThree` in `/three` builds one from a PerspectiveCamera.
  */
 export type CameraArray = Float64Array;
-/** A camera at a point looking along yaw (0 is +Z) and pitch (up positive). */
+/** A camera at a point looking along yaw (0 is +Z) and pitch (up positive), both radians; `fov` is the vertical field of view in degrees, as three's camera holds it. */
 export declare function cameraLook(pos: Vec3, yaw: number, pitch: number, fov: number, aspect: number, near?: number, far?: number): CameraArray;
 /** Options of {@link Saliency}; only `rng` is required. */
 export interface SaliencyOptions {
@@ -56,6 +56,8 @@ export declare class Saliency {
     /** RGBA frame, row 0 at the top. Returns the map (mapWidth by mapHeight). */
     update(frame: Uint8Array | Uint8ClampedArray, width: number, height: number, now: number, camera: CameraArray): Float32Array;
     map(): Float32Array;
+    /** Sets the gain on the summed channels, as a host that tunes it live does. */
+    setGain(gain: number): void;
     /** Top down bias for the next update: `weight * exp(-d^2 / 6)` around the point's projection. */
     biasPoint(p: Vec3, weight: number): void;
     biasUv(u: number, v: number, weight: number): void;

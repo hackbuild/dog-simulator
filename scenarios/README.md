@@ -82,6 +82,18 @@ Trace rows: one every 0.25 sim s, columns in `list.mjs` `COLS`, rounded to
 
 ## Trace changes
 
+### 2026-12-03, the yard onto the libraries, step 7b
+
+- agents-views 0.3.2 computes the attention map on @hackbuild/senses
+  Saliency (senses 0.1.7). Beside the yard first, on every eye frame:
+  1,706 of 1,706 updates gave equal bottom up maps and the same winner
+  with bias and inhibition (measured). No golden saw attention (the
+  head's look is in no row), so a new scenario, attention (both sets),
+  probes the fixation, its cell and value and the inhibited count; it
+  was recorded on 0.3.1 and matches on 0.3.2, with all 77 runs equal
+  and probes checked. A gain of 0.9 differs in attention, where the
+  earlier runs had not seen it.
+
 ### 2026-12-03, the yard onto the libraries, step 7a
 
 - agents-views 0.3.1 runs looming on @hackbuild/senses Looming (senses

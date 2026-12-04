@@ -320,6 +320,18 @@ export const SCENARIOS = [
     ],
   },
   {
+    // attention: the eye's saliency picks a fixation; the probes hold what it looked at, the winning cell and
+    // its value, and how many directions are inhibited. A ball thrown and the squirrel give it things to find
+    name: "attention", seed: 23, seconds: 40,
+    actions: [
+      { at: 0, js: place("human", 0, -3, 0) + place("dog", 0, 1, Math.PI) },
+      { at: 4, js: "h.throwBall();" },
+      { at: 15, js: "h.spawnSquirrel && h.spawnSquirrel();" },
+    ],
+    probes: [{ every: 0.25, js: "[h.attention.label || '', h.attention.focusId || '', Math.round((h.attention.focusV || 0) * 1e4) / 1e4, h.attention.ior.length, (() => { const m = h.attention.map; let bi = -1, bv = 0; for (let i = 0; i < m.length; i++) if (m[i] > bv) { bv = m[i]; bi = i; } return bi; })()]" }],
+    expect: [{ label: "the dog fixates at least three different things", check: (R, rows, probes) => new Set(probes.map(([, p]) => p[0]).filter(Boolean)).size >= 3 }],
+  },
+  {
     name: "bench-sit", seed: 12, seconds: 40,
     actions: [{ at: 0.5, js: "h.startTask('sit', { dur: 60 }, 'scenario: bench');" }],
     shots: [{ at: 30, path: "bench-sit.png", js: "h.setCam(1); const H = h.HUM.pos; h.controls.target.set(H.x, 0.7, H.z); h.camera.position.set(H.x + 1.5, 1.6, H.z + 3.2); h.controls.update();" }],
