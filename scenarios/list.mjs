@@ -334,14 +334,15 @@ export const SCENARIOS = [
   },
   {
     // attention: the eye's saliency picks a fixation; the probes hold what it looked at, the winning cell and
-    // its value, and how many directions are inhibited. A ball thrown and the squirrel give it things to find
+    // how many directions are inhibited. The winning cell's value is left out: it moves in the third decimal
+    // between a Mac's GPU and CI's SwiftShader (1.3797 and 1.3768, measured 2026-12-04) while the rows match. A ball thrown and the squirrel give it things to find
     name: "attention", seed: 23, seconds: 40,
     actions: [
       { at: 0, js: place("human", 0, -3, 0) + place("dog", 0, 1, Math.PI) },
       { at: 4, js: "h.throwBall();" },
       { at: 15, js: "h.spawnSquirrel && h.spawnSquirrel();" },
     ],
-    probes: [{ every: 0.25, js: "[h.attention.label || '', h.attention.focusId || '', Math.round((h.attention.focusV || 0) * 1e4) / 1e4, h.attention.ior.length, (() => { const m = h.attention.map; let bi = -1, bv = 0; for (let i = 0; i < m.length; i++) if (m[i] > bv) { bv = m[i]; bi = i; } return bi; })()]" }],
+    probes: [{ every: 0.25, js: "[h.attention.label || '', h.attention.focusId || '', h.attention.ior.length, (() => { const m = h.attention.map; let bi = -1, bv = 0; for (let i = 0; i < m.length; i++) if (m[i] > bv) { bv = m[i]; bi = i; } return bi; })()]" }],
     expect: [{ label: "the dog fixates at least three different things", check: (R, rows, probes) => new Set(probes.map(([, p]) => p[0]).filter(Boolean)).size >= 3 }],
   },
   {
