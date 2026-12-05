@@ -65,7 +65,9 @@ export function turning(rows, pred) {
 
 export const SCENARIOS = [
   {
-    name: "fetch-roundtrip", seed: 1, seconds: 45,
+    // owner set only: its public trace hash differs on macOS arm64 and linux x64 between 18.25 and 18.5 s, rows equal,
+    // while the dog drops the ball and the human kneels, no mover call in that step (CI, 2026-12-05)
+    name: "fetch-roundtrip", seed: 1, sets: ["owner"], seconds: 45,
     actions: [{ at: 2, js: "h.throwBall();" }],
     shots: [{ at: 44, path: "fetch-roundtrip.png", js: sideShot }],
     expect: [
@@ -136,7 +138,9 @@ export const SCENARIOS = [
     ],
   },
   {
-    name: "crouch-greeting", seed: 5, seconds: 30,
+    // owner set only: its public trace hash differs on macOS arm64 and linux x64 between 12.25 and 12.5 s, rows equal,
+    // while the dog keeps the ball away and the human watches, no mover call in that step (CI, 2026-12-05)
+    name: "crouch-greeting", seed: 5, sets: ["owner"], seconds: 30,
     actions: [{ at: 0, js: place("human", 0, -3, 0) + place("dog", 0, 1.5, Math.PI) }, { at: 0.5, js: "h.startTask('pet', { crouch: true }, 'scenario: crouch');" }],
     shots: [{ at: 12, path: "crouch-greeting.png", js: sideShot }],
     expect: [{ label: "the human ends up within 1.2 m of the dog", check: (R) => R.some((r) => dist(r.dogX, r.dogZ, r.humX, r.humZ) < 1.2) }],

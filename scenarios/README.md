@@ -637,3 +637,14 @@ stroll-follow seed 21.
 reunion-errand's "greets him on return" check passes on the greet
 before he leaves; the return greet falls in his next task (seeds 1
 and 2, measured), so the check is weak and kept as it was.
+
+Step 8a on CI, 2026-12-05. fetch-roundtrip and crouch-greeting replay
+with every row equal on linux x64 but their full precision hash parts
+from the macOS arm64 golden, between 18.25 and 18.5 s and between 12.25
+and 12.5 s (CI report, measured). The render size does not move either
+trace (300 by 200 against the default, identical, measured), so the
+cause is CPU math, not the renderer. In both steps the human makes no
+mover call (kneeling for a pet, watching) and the dog is in its fetch
+drop and keep away, yard code unchanged since 7e; the new paths reach a
+state that differs by platform, as nap and nap-long did. Both move to
+the owner set; the cause is not isolated.
