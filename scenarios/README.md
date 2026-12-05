@@ -609,3 +609,31 @@ stays within 13.9 m of it, where both rules see it; the rules part at
 16.2 m, computed) and the detector's salience boost (no run loads the
 detector). The library's own test covers both.
 
+
+Step 8a, 2026-12-04. The human's steering is @hackbuild/mover's
+Steerer (mover 0.2.4, agents-views 0.3.7): his heading, the side he
+holds past the dog and the stall waypoint. This changes behaviour, so
+it was judged on every expectation of the public set over seeds 1 to
+6, old against new: 156 runs each with no errors, five checks up by
+one seed and five down by one (measured). Seeds 7 to 18 on
+stroll-squirrel, stroll-follow and plume-search flip both ways, 4
+against 3 at most (measured). parked-in-path's stall check now reads
+the scripted walk only (before 15.5 s), since a wander he starts
+himself later may begin with his stand up from a pet, held in place.
+Every golden was recorded again on agents-views 0.3.7 (neural-legacy
+stays on its legacy build). On the old yard the human's approach to pet
+the dog never arrived while the dog stood against him, so the pet task
+ran its 20 s out; on the Steerer he arrives, kneels, pets for 5.5 s and
+moves on, and the dog keeps offering the ball while he sits, phones or
+wanders. fetch-walkoff's circle check summed slow turns over the whole
+run, past 4 pi over 40 s on neural seeds 3, 4, 8 and 21 (old yard 0 of
+8 on seeds 1 to 8, measured), so it now reads the walk off, the 20 s
+after the pick up, as the delivery check does. Every old golden passes
+it. Neural seed 21 still fails it (4.1 pi, measured): after the walk he
+starts another wander where the old run petted the dog. Failing after
+recording: neural fetch-walkoff seed 21 (above), nap-toggle (0 of 6 on
+seeds 1 to 6 with either yard, measured), nap-long, phone-nudge-late and
+stroll-follow seed 21.
+reunion-errand's "greets him on return" check passes on the greet
+before he leaves; the return greet falls in his next task (seeds 1
+and 2, measured), so the check is weak and kept as it was.

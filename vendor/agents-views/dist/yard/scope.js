@@ -10,6 +10,7 @@ import * as HSENSE from '@hackbuild/senses';
 import { wasmBytes as SENSES_WASM } from '@hackbuild/senses/inline';
 import * as HDRIVE from '@hackbuild/drives';
 import { wasmBytes as DRIVES_WASM } from '@hackbuild/drives/inline';
+import * as HMOVE from '@hackbuild/mover';
 import * as HCAM from '@hackbuild/cameras';
 import * as HWEIGHT from '@hackbuild/weights';
 import * as HBV from '@virgilvox/hackbuild-ui/vanilla';
@@ -354,9 +355,7 @@ const gameMin = dtReal => dtReal * 24 * 60 / (TV('W.dayMin') * 60); // real seco
 // - a task change releases a held kneel into its stand up (human.js startTask, lesson 4)
 // - the dog yields: standing in his path (within 0.6 m of his line, ahead of him, his goal away
 //   from the dog), it steps aside; the yield times out after 2.5 s and waits 3 s before another
-// - a stall detector inserts a side waypoint when he has a goal, is not turning, and moved under
-//   0.2 m in 2 s
-// - the dog is two circles along its body for him, not one at its centre
+// - his heading, held sides and stall waypoint are the mover's Steerer (sim/steering.js)
 
 /** held passing side per obstacle key: the sign the field would give, kept for at least 1 s */
 function passSide(map, key, sd, t) {
@@ -365,15 +364,7 @@ function passSide(map, key, sd, t) {
   map.set(key, { s: sd, t });
   return sd;
 }
-const PASS = { hum: new Map(), dog: new Map() };
-
-/** the dog as two circles along its body, 0.22 m ahead of and behind its centre */
-function dogCircles(out = []) {
-  const fx = Math.sin(dog.yaw) * 0.22, fz = Math.cos(dog.yaw) * 0.22;
-  out.length = 0;
-  out.push({ x: dog.pos.x + fx, z: dog.pos.z + fz, r: 0.3, kind: 'dog', key: 'dogF' }, { x: dog.pos.x - fx, z: dog.pos.z - fz, r: 0.3, kind: 'dog', key: 'dogB' });
-  return out;
-}
+const PASS = { dog: new Map() };
 
 /** dog side step: returns the point to step to while a yield runs, else null */
 const YIELD = { to: null, t0: 0, until: 0, next: 0 };
@@ -396,31 +387,6 @@ function dogYield(postureBusy) {
   const to = V3(dog.pos.x - uz * s * off + ux * 0.2, 0, dog.pos.z + ux * s * off + uz * 0.2); pushOut(to, 0.4);
   YIELD.to = to; YIELD.t0 = now; YIELD.until = now + 2.5;
   return to;
-}
-
-/** stall detector for the human: a side waypoint when he has a goal and has not moved */
-const HSTALL = { x: 0, z: 0, t: 0, wp: null, until: 0 };
-function humStallWaypoint(blocked) {
-  const m = HUM.motor;
-  if (HSTALL.wp) {
-    if (now > HSTALL.until || Math.hypot(HSTALL.wp.x - HUM.pos.x, HSTALL.wp.z - HUM.pos.z) < 0.3 || m.mode !== 'goto' || m.done) { HSTALL.wp = null; HSTALL.x = HUM.pos.x; HSTALL.z = HUM.pos.z; HSTALL.t = now; }
-    return HSTALL.wp;
-  }
-  // a turn in place is not a stall: the anchor follows him while he turns faster than 0.6 rad/s
-  if (m.mode !== 'goto' || m.done || blocked || Math.abs(HUM.w) > 0.6 || Math.hypot(HUM.pos.x - HSTALL.x, HUM.pos.z - HSTALL.z) > 0.2) { HSTALL.x = HUM.pos.x; HSTALL.z = HUM.pos.z; HSTALL.t = now; return null; }
-  if (now - HSTALL.t < 2) return null;
-  // the nearest obstacle ahead decides the side: pass it on the side he is already off its centre
-  const tx = m.target.x - HUM.pos.x, tz = m.target.z - HUM.pos.z, tl = Math.hypot(tx, tz) || 1, ux = tx / tl, uz = tz / tl;
-  let best = null, bd = 1e9;
-  for (const o of OBST.filter(o => o.kind !== 'you').concat(dogCircles())) {
-    const rx = o.x - HUM.pos.x, rz = o.z - HUM.pos.z, d = Math.hypot(rx, rz) - o.r;
-    if (rx * ux + rz * uz > -0.2 && d < bd) { bd = d; best = o; }
-  }
-  let s = 1;
-  if (best) { const rx = best.x - HUM.pos.x, rz = best.z - HUM.pos.z, lat = ux * rz - uz * rx; s = -(Math.sign(lat) || 1); }
-  const wp = V3(HUM.pos.x - uz * s * 1.1 + ux * 0.5, 0, HUM.pos.z + ux * s * 1.1 + uz * 0.5);
-  HSTALL.wp = wp; HSTALL.until = now + 3; HSTALL.n = (HSTALL.n || 0) + 1;
-  return wp;
 }
 
 // ---- yard/world/scene.js
@@ -618,6 +584,32 @@ function setHeld(o, held) {
   o.rb.setBodyType(held ? RAPIER.RigidBodyType.KinematicPositionBased : RAPIER.RigidBodyType.Dynamic, true);
 }
 
+
+// ---- yard/sim/steering.js
+// ---------- steering on @hackbuild/mover (roadmap step 8) ----------
+// The human's heading, his held passing sides and his stall waypoint come from the library's
+// Steerer: a side per neighbour picked from where the other will stand at closest approach and
+// held for at least 1 s, a tangent round it on that side, contact as a constraint, and a side
+// waypoint after under 0.2 m in 2 s with a goal. The yard keeps its own speed shaping and gait.
+const HSTEER = new HMOVE.Steerer('you', { lookahead: 1.5, clearance: 0.25, sideStep: 1.1, waypointReach: 0.3 });
+// the last goal seen, and whether he was held in place (a kneel, a seat) on the last step
+const HS = { gx: 0, gz: 0, blocked: false, task: null };
+const humAgent = () => ({ id: 'you', x: HUM.pos.x, z: HUM.pos.z, vx: Math.sin(HUM.yaw) * (HUM.v || 0), vz: Math.cos(HUM.yaw) * (HUM.v || 0), radius: 0.3, priority: 1, moving: true });
+// the dog as one circle over its body (its two 0.3 m body circles sit 0.22 m either side of its centre)
+const dogAgent = () => ({ id: 'dog', x: dog.pos.x, z: dog.pos.z, vx: Math.sin(dog.yaw) * (dog.v || 0), vz: Math.cos(dog.yaw) * (dog.v || 0), radius: 0.45, priority: 0, moving: motor.mode === 'goto' && !motor.done });
+// trees, rocks, logs, the bowl and the bench ends as footprints; his own circle is left out
+let FP = null, FPn = -1;
+function yardFootprints() {
+  if (FPn !== OBST.length) { FP = []; OBST.forEach((o, i) => { if (o.kind !== 'you') FP.push({ id: 'o' + i, parts: [{ x: o.x, z: o.z, r: o.r }] }); }); FPn = OBST.length; }
+  return FP;
+}
+// what he does not steer round: an obstacle at his goal, and the dog when the dog is his goal
+function humIgnore(t) {
+  const s = new Set();
+  OBST.forEach((o, i) => { if (o.kind !== 'you' && Math.hypot(t.x - o.x, t.z - o.z) <= o.r + 0.4) s.add('o' + i); });
+  if (dog.pos && Math.hypot(t.x - dog.pos.x, t.z - dog.pos.z) <= 1.2) s.add('dog');
+  return s;
+}
 
 // ---- yard/io/audio.js
 // ---------- audio ----------
@@ -3191,33 +3183,27 @@ function startTask(name, args = {}, why = '') {
 // steering and gait
 function humSteer(dt) {
   const m = HUM.motor; let vC = 0, wC = 0;
+  if (m.mode !== 'goto' && HSTEER.hasGoal) HSTEER.clearGoal();
   if (m.mode === 'goto') {
-    // a side waypoint from the stall detector stands in for the goal until he reaches it
     const blocked = !!HA.sit || !!(HA.act && (HA.act.name === 'kneel' || HA.act.name === 'pickup' || HA.act.name === 'crouch') && !HA.act.done);
-    const wp = humStallWaypoint(blocked), tgt = wp || m.target;
-    const to = hv[0].copy(tgt).sub(HUM.pos); to.y = 0; const dist = to.length();
-    if (wp && dist < 0.3) { vC = 0; }
-    else if (dist < m.stopDist && !wp) { m.done = true; if (m.face) { const fa = Math.atan2(m.face.x - HUM.pos.x, m.face.z - HUM.pos.z), e = wrapA(fa - HUM.yaw); wC = Math.abs(e) > 0.12 ? clamp(e * 3, -2, 2) : 0; } }
-    else {
-      m.done = false; const dir = to.divideScalar(dist); const av = V3();
-      // his obstacles: everything but his own circle, and the dog unless the dog is his goal
-      const obs = OBST.filter(o => o.kind !== 'you').concat(dist2(m.target, dog.pos) > 1.2 ? dogCircles() : []), near = new Set();
-      for (const o of obs) {
-        const dx = HUM.pos.x - o.x, dz = HUM.pos.z - o.z, dd = Math.hypot(dx, dz) - o.r - 0.3;
-        if (dd < 1.5 && Math.hypot(tgt.x - o.x, tgt.z - o.z) > o.r + 0.4) {
-          const w = (1 / Math.max(dd, 0.05) - 1 / 1.5) * 0.35; av.x += dx / (dd + o.r + 0.3) * w; av.z += dz / (dd + o.r + 0.3) * w;
-          // passing the dog: the side comes from where the dog will be in half a second, and is held for at least 1 s
-          let sd = Math.sign(dir.x * dz - dir.z * dx) || 1;
-          if (o.kind === 'dog') { const lead = dog.v * 0.5, px = dx - Math.sin(dog.yaw) * lead, pz = dz - Math.cos(dog.yaw) * lead; sd = passSide(PASS.hum, o.key, Math.sign(dir.x * pz - dir.z * px) || 1, now); near.add(o.key); }
-          av.x += -dir.z * sd * w * 0.6; av.z += dir.x * sd * w * 0.6;
-        }
-      }
-      for (const k of PASS.hum.keys()) if (!near.has(k)) PASS.hum.delete(k);
-      dir.add(av).normalize();
+    const S = HSTEER;
+    // a new goal resets the steerer; a goal that creeps (a spot beside the moving dog) keeps its stall history
+    if (!S.hasGoal || HS.blocked || HS.task !== HUM.task || Math.hypot(m.target.x - HS.gx, m.target.z - HS.gz) > 0.5) S.setGoal(m.target.x, m.target.z); else S.retarget(m.target.x, m.target.z);
+    HS.gx = m.target.x; HS.gz = m.target.z; HS.blocked = blocked; HS.task = HUM.task;
+    if (blocked) HUM.steerWhy = 'you: held in place';
+    S.o.stopDist = m.stopDist;
+    const to = hv[0].copy(m.target).sub(HUM.pos); to.y = 0; const dist = to.length();
+    // held in place: no steering step (no stall history), he still turns toward the goal and arrives as before
+    const out = blocked ? { mode: dist < m.stopDist ? 'arrived' : 'go', vx: to.x, vz: to.z, why: HUM.steerWhy } : S.update(now, humAgent(), [humAgent(), dogAgent()], yardFootprints(), humIgnore(m.target));
+    if (out && out.mode === 'arrived') { m.done = true; if (m.face) { const fa = Math.atan2(m.face.x - HUM.pos.x, m.face.z - HUM.pos.z), e = wrapA(fa - HUM.yaw); wC = Math.abs(e) > 0.12 ? clamp(e * 3, -2, 2) : 0; } }
+    else if (out) {
+      m.done = false;
+      const sp = Math.hypot(out.vx, out.vz), dir = sp > 1e-6 ? V3(out.vx / sp, 0, out.vz / sp) : to.divideScalar(dist || 1);
       const e = wrapA(Math.atan2(dir.x, dir.z) - HUM.yaw);
       wC = clamp(e * 3, -2.4, 2.4);
       vC = m.speed * clamp(Math.cos(e) * 1.3, 0, 1) * clamp((dist - m.stopDist) / 0.8 + 0.2, 0, 1);
       if (Math.abs(e) > 1.2) vC = Math.min(vC, 0.2);
+      HUM.steerWhy = out.why;
     }
   } else if (m.mode === 'face' && m.face) { const fa = Math.atan2(m.face.x - HUM.pos.x, m.face.z - HUM.pos.z), e = wrapA(fa - HUM.yaw); wC = Math.abs(e) > 0.1 ? clamp(e * 3, -2.2, 2.2) : 0; m.done = Math.abs(e) < 0.15; }
   if (HA.act && (HA.act.name === 'kneel' || HA.act.name === 'pickup' || HA.act.name === 'crouch') && !HA.act.done) { vC = 0; wC *= 0.2; }
