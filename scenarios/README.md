@@ -675,11 +675,31 @@ cue-canned, owner fetch-walkoff seed 21. nap-long, phone-nudge-late and
 stroll-follow seed 21 pass again.
 
 Step 8b on CI, 2026-12-05. fetch-lost, stroll-squirrel and
-choice-argmax replay on linux x64 with every row equal to the macOS
-arm64 golden but part on the full precision hash, at 15.75, 83.75 and
+choice-argmax replay on linux x64 with their first rows equal to the
+macOS arm64 golden (only the first differing row was read; rows are
+rounded to 4 places) but part on the full precision hash, at 15.75, 83.75 and
 26 s (CI report, measured). They join the owner set as
 fetch-roundtrip, crouch-greeting, nap and nap-long did; the public set
 holds 21 runs. Seven public runs now sit in the owner set for a
 platform last bit whose cause is not isolated: the next step that moves
 traces should find it before moving more (the dog's vision readback is
 one place to look, since attention's focusV parted on SwiftShader).
+
+The platform cause, 2026-12-06. V8 hands Math.pow, ** and Math.tanh to
+the system math library, which differs in the last bit between macOS
+arm64 and linux x64 on some inputs; sin, cos, exp, log, sqrt, atan2,
+hypot and the rest matched over 200,000 seeded inputs each (measured,
+Chrome 150 and 158). The first sim value to part was the human's speed,
+from Math.pow in his steering. organic 0.1.5 and agents-views 0.3.9
+take non integer powers from exp and log and write squares as products,
+and a test in each keeps Math.pow, ** and Math.tanh out. On a branch,
+all 28 public runs recorded on the Mac replayed equal on linux CI
+(measured), so fetch-roundtrip, fetch-lost, crouch-greeting,
+stroll-squirrel, nap, nap-long and choice-argmax are back in the public
+set. Judged on seeds 1 to 6 of the public set, old and new: 168 runs
+each with no errors, 213 of 234 checks passed on both, no check moved
+(measured). Goldens recorded again: 89 of 89 replay identical, and the
+checks that fail are the ones listed at step 8b (measured). The dog's eye pixels still differ by platform (SwiftShader
+on CI, Metal here), so its saliency map does; attention snaps to
+discrete targets and no sim value followed in these runs (measured),
+left open for the gpu saliency work in step 10.

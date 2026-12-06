@@ -70,6 +70,10 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const frac = x => x - Math.floor(x);
+// x to the power y, x > 0, from Math.exp and Math.log. V8 hands Math.pow and ** to the system math library,
+// which differs between macOS arm64 and linux x64 in the last bit on some inputs; its exp and log agree across
+// both (measured, Chrome 150 and 158, 2026-12-06). Squares and small whole powers are written as products
+const pw = (x, y) => Math.exp(y * Math.log(x));
 const wrapH = d => { d = ((d + 0.5) % 1 + 1) % 1; return d - 0.5; };
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const rnd = (a, b) => a + RNG() * (b - a);
@@ -929,7 +933,7 @@ function orgSetup() {
   };
   dog.frEff = 0; dog.legLen = (dog.legs[2].hipL.y + dog.legs[0].hipL.y) / 2; NR.ok = false;
 }
-function startShake() { if (!dog.org || dog.org.shake) return; const hz = 4.5 * Math.pow(TV('B.mass') / 30, -0.22); dog.org.shake = { t: 0, hz, dur: rnd(0.8, 1.3) }; }
+function startShake() { if (!dog.org || dog.org.shake) return; const hz = 4.5 * pw(TV('B.mass') / 30, -0.22); dog.org.shake = { t: 0, hz, dur: rnd(0.8, 1.3) }; }
 function poseDog(dt, t) {
   if (!dog.ready) return;
   const O = dog.org, org = ON('L.organic');
@@ -1438,8 +1442,8 @@ const eyeRT = new THREE.RenderTarget(EW, EH);
 const eyeCtx = $('eye').getContext('2d', { willReadFrequently: true }), boxCtx = $('eyeBoxes').getContext('2d');
 const rawEye = document.createElement('canvas'); rawEye.width = EW; rawEye.height = EH; const rawCtx = rawEye.getContext('2d', { willReadFrequently: true });
 const small = document.createElement('canvas'); small.width = 96; small.height = 48; const smallCtx = small.getContext('2d');
-const srgbLUT = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) { const c = i / 255; srgbLUT[i] = Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); }
-const toLin = new Float32Array(256); for (let i = 0; i < 256; i++) { const c = i / 255; toLin[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+const srgbLUT = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) { const c = i / 255; srgbLUT[i] = Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * pw(c, 1 / 2.4) - 0.055)); }
+const toLin = new Float32Array(256); for (let i = 0; i < 256; i++) { const c = i / 255; toLin[i] = c <= 0.04045 ? c / 12.92 : pw((c + 0.055) / 1.055, 2.4); }
 let eyeBusy = false, eyeTimer = 0;
 function updateEyeCam() {
   const e = headWorld(dog.eyeL, tmpV[0]);
@@ -1707,7 +1711,7 @@ function plumeTick(dt) {
   // squirrel and human feet lay ground trails; trails fade with a game time halflife
   if (sq.visible && RNG() < dt * 6) trailDeposit(sq.position.x, sq.position.z, 0.6, 'squirrel');
   if (HUM.ready && HUM.v > 0.3 && RNG() < dt * 2) trailDeposit(HUM.pos.x, HUM.pos.z, 0.25, 'you');
-  trailDecayT += dt; if (trailDecayT > 0.5) { ODOUR.scaleTrail(Math.pow(0.5, gameMin(trailDecayT) * +$('tempo').value / TV('Se.trail'))); trailDecayT = 0; }
+  trailDecayT += dt; if (trailDecayT > 0.5) { ODOUR.scaleTrail(pw(0.5, gameMin(trailDecayT) * +$('tempo').value / TV('Se.trail'))); trailDecayT = 0; }
 }
 // direction of travel along a trail: nearby cells weighted by how much fresher they are than average
 function trailDir(p, prev) {
@@ -1813,7 +1817,7 @@ function sniffRun(B, dt) {
 }
 // ---------- daylight ----------
 function lightTick() {
-  const L = CLOCK.light, h = CLOCK.h, warm = ON('L.day') ? Math.max(Math.exp(-Math.pow((h - 6.8) / 1.1, 2)), Math.exp(-Math.pow((h - 19.2) / 1.1, 2))) : 0;
+  const L = CLOCK.light, h = CLOCK.h, warm = ON('L.day') ? Math.max(Math.exp(-((h - 6.8) / 1.1) * ((h - 6.8) / 1.1)), Math.exp(-((h - 19.2) / 1.1) * ((h - 19.2) / 1.1))) : 0;
   hemi.intensity = 0.95 + 0.5 * L; sun.intensity = 0.7 + 1.6 * L; // night stays a light blue dusk, never dark
   hemi.color.setRGB(lerp(0.78, 1, L), lerp(0.84, 1, L), lerp(0.98, 1, L));
   sun.color.setRGB(lerp(0.8, 1, L), lerp(0.86, lerp(0.95, 0.72, warm), L), lerp(1, lerp(0.87, 0.5, warm), L));
@@ -3236,7 +3240,7 @@ function humSteer(dt) {
     if (Math.abs(wC) < 0.4) HUM.turnAt = 0;
     if (HUM.turnAt && now < HUM.turnAt) wC = 0;
     // walking slows in bends: V = K R^beta with beta about 0.2 for walking (Hicheur 2005), and when he is tired
-    if (Math.abs(wC) > 0.05 && vC > 0.2) vC *= Math.min(1, Math.pow(vC / Math.abs(wC) / 2, TV('Hu.beta')));
+    if (Math.abs(wC) > 0.05 && vC > 0.2) vC *= Math.min(1, pw(vC / Math.abs(wC) / 2, TV('Hu.beta')));
     vC *= 1 - 0.18 * HUM.mood.tired.x;
     // velocity springs: starts and stops ease in and out (Holden)
     HUM.vs.v = HUM.v; ORG.vspring(HUM.vs, vC, TV('Hu.rootHL'), dt); HUM.v = HUM.vs.v;
@@ -3564,7 +3568,7 @@ function humLater(d, fn) { HUM.later.push({ at: now + d, fn }); }
 const humLat = (mu = 0.45, sg = 0.09, tau = 0.08) => ON('L.hbody') ? ORG.exg(mu, sg, tau * (1 + 2 * HUM.mood.tired.x) + (HUM.task && HUM.task.name === 'phone' ? 0.6 : 0)) : 0.3;
 function routine(h) { // weight of each activity by hour of the day (estimates shaped by owner surveys)
   if (!ON('L.day')) return { stroll: 0.15, train: 0.2, phone: 0.2, sit: 0.1, errand: 0.03 };
-  const mor = Math.exp(-Math.pow((h - 8) / 1.2, 2)), eve = Math.exp(-Math.pow((h - 18.5) / 1.3, 2)), aft = Math.exp(-Math.pow((h - 15) / 1.5, 2)), night = h >= 20.5 || h < 6.5 ? 1 : 0;
+  const sq = x => x * x, mor = Math.exp(-sq((h - 8) / 1.2)), eve = Math.exp(-sq((h - 18.5) / 1.3)), aft = Math.exp(-sq((h - 15) / 1.5)), night = h >= 20.5 || h < 6.5 ? 1 : 0;
   return { stroll: 0.6 * (mor + eve), train: 0.3 * (1 - night) * (0.4 + aft), phone: 0.25 + 0.2 * night, sit: 0.1 + 0.9 * night + 0.3 * eve, errand: 0.35 * aft };
 }
 function humNeeds(dt) {
@@ -3614,7 +3618,7 @@ function humPlan() {
   };
   const U0 = Object.assign({}, U);
   // repetition penalty: the same thing three times running gets dull
-  for (const k in U) { const n = HUM.recent.filter(x => x === k).length; U[k] *= Math.pow(0.55, n); }
+  for (const k in U) { const n = HUM.recent.filter(x => x === k).length; let m = 1; for (let i = 0; i < n; i++) m *= 0.55; U[k] *= m; }
   // pick at random among the top three (The Sims), weighted
   const top = Object.entries(U).filter(x => x[1] > 0.01).sort((a, b) => b[1] - a[1]).slice(0, 3); let tot = top.reduce((s, x) => s + x[1], 0), r = RNG() * tot, choice = top[0][0];
   for (const [k, w] of top) { if ((r -= w) <= 0) { choice = k; break; } }

@@ -129,9 +129,14 @@ function gauss(rng) {
     const v = open01(rng);
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
+// x to the power y, x > 0, from Math.exp and Math.log. V8 hands Math.pow and ** to the system math
+// library, which differs between macOS arm64 and linux x64 in the last bit on some inputs; its exp
+// and log are its own and agree across both (measured, Chrome 150 and 158, 2026-12-06), so a
+// seeded run draws the same numbers on either
+const powPos = (x, y) => Math.exp(y * Math.log(x));
 function gamma(k, theta, rng) {
     if (k < 1)
-        return gamma(k + 1, theta, rng) * Math.pow(open01(rng), 1 / k);
+        return gamma(k + 1, theta, rng) * powPos(open01(rng), 1 / k);
     const d = k - 1 / 3;
     const c = 1 / Math.sqrt(9 * d);
     for (;;) {
@@ -156,7 +161,7 @@ export const sample = {
         return mu + sigma * g - tau * Math.log(1 - rng());
     },
     /** Power law step length with exponent mu in (1, 3], clipped to max. */
-    truncatedPowerLaw: (min, mu, max, rng) => Math.min(max, min * Math.pow(1 - rng(), -1 / (mu - 1))),
+    truncatedPowerLaw: (min, mu, max, rng) => Math.min(max, min * powPos(1 - rng(), -1 / (mu - 1))),
     /** Von Mises angle around zero (Best and Fisher 1979). */
     vonMises: (kappa, rng) => {
         if (kappa < 1e-6)
@@ -219,8 +224,9 @@ export class Pink {
     octaves = [];
     constructor(tau0, octaves, rng) {
         const n = Math.max(1, octaves);
-        for (let k = 0; k < n; k++)
-            this.octaves.push(new OU(tau0 * 2 ** k, 1 / Math.sqrt(n), 0, rng));
+        // each octave doubles the time constant (exact in floating point)
+        for (let k = 0, tau = tau0; k < n; k++, tau *= 2)
+            this.octaves.push(new OU(tau, 1 / Math.sqrt(n), 0, rng));
     }
     step(dt) {
         let s = 0;

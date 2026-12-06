@@ -65,9 +65,7 @@ export function turning(rows, pred) {
 
 export const SCENARIOS = [
   {
-    // owner set only: its public trace hash differs on macOS arm64 and linux x64 between 18.25 and 18.5 s, rows equal,
-    // while the dog drops the ball and the human kneels, no mover call in that step (CI, 2026-12-05)
-    name: "fetch-roundtrip", seed: 1, sets: ["owner"], seconds: 45,
+    name: "fetch-roundtrip", seed: 1, seconds: 45,
     actions: [{ at: 2, js: "h.throwBall();" }],
     shots: [{ at: 44, path: "fetch-roundtrip.png", js: sideShot }],
     expect: [
@@ -102,9 +100,7 @@ export const SCENARIOS = [
   {
     // the ball vanishes in flight to a far corner: the dog runs to where it last saw it, searches, gives up
     // and forgets it (a still ball is seen to 10.8 m by day, computed; the corner is further)
-    // owner set only: its public trace hash differs on macOS arm64 and linux x64 between 15.5 and 15.75 s, rows
-    // equal, after the dog moved onto the mover's Steerer (CI, step 8b, 2026-12-05)
-    name: "fetch-lost", seed: 1, sets: ["owner"], seconds: 50,
+    name: "fetch-lost", seed: 1, seconds: 50,
     actions: [
       { at: 2, js: "h.throwBall();" },
       { when: "h.time() > 2 && h.percepts.ball && h.percepts.ball.vis && !h.ball().held && !h.ball().humanHeld && Math.hypot(h.ball().rb.linvel().x, h.ball().rb.linvel().z) > 2", js: "const b = h.ball(); b.rb.setTranslation({ x: -14, y: 2, z: -14 }, true); b.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); h.brain.pending = null; h.brain.setGoal('fetch', 30); h.brain.set('fetch', 'scenario: the throw');" },
@@ -142,9 +138,7 @@ export const SCENARIOS = [
     ],
   },
   {
-    // owner set only: its public trace hash differs on macOS arm64 and linux x64 between 12.25 and 12.5 s, rows equal,
-    // while the dog keeps the ball away and the human watches, no mover call in that step (CI, 2026-12-05)
-    name: "crouch-greeting", seed: 5, sets: ["owner"], seconds: 30,
+    name: "crouch-greeting", seed: 5, seconds: 30,
     actions: [{ at: 0, js: place("human", 0, -3, 0) + place("dog", 0, 1.5, Math.PI) }, { at: 0.5, js: "h.startTask('pet', { crouch: true }, 'scenario: crouch');" }],
     shots: [{ at: 12, path: "crouch-greeting.png", js: sideShot }],
     expect: [{ label: "the human ends up within 1.2 m of the dog", check: (R) => R.some((r) => dist(r.dogX, r.dogZ, r.humX, r.humZ) < 1.2) }],
@@ -197,9 +191,7 @@ export const SCENARIOS = [
     // the same walk with the squirrel left alone: the dog chases it on every seed, and a chase of
     // 12.5 s (seed 9, measured) alone takes the share under 80 percent (79 percent, 91 outside the
     // chase), so this measures the way back: following outside chases, and back within 3 m soon after
-    // owner set only: its public trace hash differs on macOS arm64 and linux x64 between 83.5 and 83.75 s, rows
-    // equal, after the dog moved onto the mover's Steerer (CI, step 8b, 2026-12-05)
-    name: "stroll-squirrel", seed: 9, sets: ["owner"], seconds: 110,
+    name: "stroll-squirrel", seed: 9, seconds: 110,
     actions: [{ at: 0.5, js: "h.startTask('stroll', {}, 'scenario: stroll');" }],
     expect: [
       { label: "with the squirrel free: outside chases the dog stays within 3 m for 80 percent of the walk", check: (R) => { const w = R.filter((r) => r.task === "stroll" && r.cur !== "chase"); return w.length > 0 && w.filter((r) => dist(r.dogX, r.dogZ, r.humX, r.humZ) < 3).length / w.length >= 0.8; } },
@@ -233,10 +225,8 @@ export const SCENARIOS = [
     // a nap through the whole stage machine: high sleep pressure sends the dog to lie down, and it goes
     // onset, NREM, REM; in its first REM the pressure is set low and the dog gets up, by a brief wake
     // that finds it rested or by choosing something else (seed 13: chase in the owner build, playbow in
-    // the public one, measured). Owner set only: in the public build its trace hash differs between
-    // macOS arm64 and linux x64 from 16.75 s (rows, probes and events equal), on the yard before the
-    // sleep swap as after it (CI, 2026-12-02), so it holds a library swap to the bit on one machine
-    name: "nap", seed: 13, sets: ["owner"], seconds: 150,
+    // the public one, measured).
+    name: "nap", seed: 13, seconds: 150,
     actions: [
       { at: 0, js: place("dog", 0, 0, 0) + " h.brain.Sp = 0.98; h.brain.d.play = 0; h.brain.d.curiosity = 0; h.brain.d.social = 0;" },
       { when: "h.brain.stage === 'rem'", js: "h.brain.Sp = 0.05;" },
@@ -249,8 +239,8 @@ export const SCENARIOS = [
   },
   {
     // the same nap left alone: cycles of NREM and REM with brief wakes between, until a sound or the
-    // chooser gets the dog up. Owner set only, as nap
-    name: "nap-long", seed: 13, sets: ["owner"], seconds: 100,
+    // chooser gets the dog up
+    name: "nap-long", seed: 13, seconds: 100,
     actions: [{ at: 0, js: place("dog", 0, 0, 0) + " h.brain.Sp = 0.98; h.brain.d.play = 0; h.brain.d.curiosity = 0; h.brain.d.social = 0;" }],
     probes: [{ every: 0.25, js: "[h.brain.stage, Math.round(h.brain.Sp * 1e4) / 1e4, h.brain.cur]" }],
     expect: [{ label: "the dog sleeps through at least two rem stages", check: (R, rows, probes) => probes.filter(([, p], i) => p[0] === "rem" && probes[i - 1]?.[1][0] !== "rem").length >= 2 }],
@@ -280,9 +270,7 @@ export const SCENARIOS = [
   },
   {
     // sampling off (argmax with hysteresis), noise on: the yard draws the act's line before its dwell
-    // owner set only: its public trace hash differs on macOS arm64 and linux x64 between 25.75 and 26 s, rows
-    // equal, after the dog moved onto the mover's Steerer (CI, step 8b, 2026-12-05)
-    name: "choice-argmax", seed: 15, sets: ["owner"], seconds: 45,
+    name: "choice-argmax", seed: 15, seconds: 45,
     actions: [{ at: 0, js: place("human", 0, -3, 0) + place("dog", 0, 1, Math.PI) + " h.TUNE.v['L.sample'] = 0; h.brain.d.play = 0.7; h.brain.d.curiosity = 0.8;" }],
     probes: [{ every: 0.25, js: "[h.brain.cur, h.brain.whyKind ?? '', Math.round(h.brain.dwell * 1e4) / 1e4, h.brain.pending ? h.brain.pending.b : '']" }],
     expect: [{ label: "with sampling off the dog switches acts and none is a sampled pick", check: (R, rows, probes) => new Set(probes.map(([, p]) => p[0])).size >= 2 && !probes.some(([, p]) => p[1] === "sampled") }],
