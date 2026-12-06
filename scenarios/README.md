@@ -673,3 +673,13 @@ each at its default seed only: stroll-squirrel (owner two checks,
 public one), nap-toggle, public fetch-walkoff, reunion-errand and
 cue-canned, owner fetch-walkoff seed 21. nap-long, phone-nudge-late and
 stroll-follow seed 21 pass again.
+
+Step 8b on CI, 2026-12-05. fetch-lost, stroll-squirrel and
+choice-argmax replay on linux x64 with every row equal to the macOS
+arm64 golden but part on the full precision hash, at 15.75, 83.75 and
+26 s (CI report, measured). They join the owner set as
+fetch-roundtrip, crouch-greeting, nap and nap-long did; the public set
+holds 21 runs. Seven public runs now sit in the owner set for a
+platform last bit whose cause is not isolated: the next step that moves
+traces should find it before moving more (the dog's vision readback is
+one place to look, since attention's focusV parted on SwiftShader).

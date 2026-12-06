@@ -102,7 +102,9 @@ export const SCENARIOS = [
   {
     // the ball vanishes in flight to a far corner: the dog runs to where it last saw it, searches, gives up
     // and forgets it (a still ball is seen to 10.8 m by day, computed; the corner is further)
-    name: "fetch-lost", seed: 1, seconds: 50,
+    // owner set only: its public trace hash differs on macOS arm64 and linux x64 between 15.5 and 15.75 s, rows
+    // equal, after the dog moved onto the mover's Steerer (CI, step 8b, 2026-12-05)
+    name: "fetch-lost", seed: 1, sets: ["owner"], seconds: 50,
     actions: [
       { at: 2, js: "h.throwBall();" },
       { when: "h.time() > 2 && h.percepts.ball && h.percepts.ball.vis && !h.ball().held && !h.ball().humanHeld && Math.hypot(h.ball().rb.linvel().x, h.ball().rb.linvel().z) > 2", js: "const b = h.ball(); b.rb.setTranslation({ x: -14, y: 2, z: -14 }, true); b.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); h.brain.pending = null; h.brain.setGoal('fetch', 30); h.brain.set('fetch', 'scenario: the throw');" },
@@ -195,7 +197,9 @@ export const SCENARIOS = [
     // the same walk with the squirrel left alone: the dog chases it on every seed, and a chase of
     // 12.5 s (seed 9, measured) alone takes the share under 80 percent (79 percent, 91 outside the
     // chase), so this measures the way back: following outside chases, and back within 3 m soon after
-    name: "stroll-squirrel", seed: 9, seconds: 110,
+    // owner set only: its public trace hash differs on macOS arm64 and linux x64 between 83.5 and 83.75 s, rows
+    // equal, after the dog moved onto the mover's Steerer (CI, step 8b, 2026-12-05)
+    name: "stroll-squirrel", seed: 9, sets: ["owner"], seconds: 110,
     actions: [{ at: 0.5, js: "h.startTask('stroll', {}, 'scenario: stroll');" }],
     expect: [
       { label: "with the squirrel free: outside chases the dog stays within 3 m for 80 percent of the walk", check: (R) => { const w = R.filter((r) => r.task === "stroll" && r.cur !== "chase"); return w.length > 0 && w.filter((r) => dist(r.dogX, r.dogZ, r.humX, r.humZ) < 3).length / w.length >= 0.8; } },
@@ -276,7 +280,9 @@ export const SCENARIOS = [
   },
   {
     // sampling off (argmax with hysteresis), noise on: the yard draws the act's line before its dwell
-    name: "choice-argmax", seed: 15, seconds: 45,
+    // owner set only: its public trace hash differs on macOS arm64 and linux x64 between 25.75 and 26 s, rows
+    // equal, after the dog moved onto the mover's Steerer (CI, step 8b, 2026-12-05)
+    name: "choice-argmax", seed: 15, sets: ["owner"], seconds: 45,
     actions: [{ at: 0, js: place("human", 0, -3, 0) + place("dog", 0, 1, Math.PI) + " h.TUNE.v['L.sample'] = 0; h.brain.d.play = 0.7; h.brain.d.curiosity = 0.8;" }],
     probes: [{ every: 0.25, js: "[h.brain.cur, h.brain.whyKind ?? '', Math.round(h.brain.dwell * 1e4) / 1e4, h.brain.pending ? h.brain.pending.b : '']" }],
     expect: [{ label: "with sampling off the dog switches acts and none is a sampled pick", check: (R, rows, probes) => new Set(probes.map(([, p]) => p[0])).size >= 2 && !probes.some(([, p]) => p[1] === "sampled") }],
