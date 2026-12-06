@@ -134,7 +134,9 @@ export const SCENARIOS = [
     ],
     shots: [{ at: 9, path: "corridor-pass-9s.png", js: sideShot }, { at: 25, path: "corridor-pass.png", js: sideShot }],
     expect: [
-      { label: "human stall under 2 s while walking", check: (R, rows) => stallSeconds(rows, "human", (r) => r.task === "wander" && r.t > 6) < 2 },
+      // the scripted walk only, up to his first other task: a wander he starts himself later begins
+      // with his stand up, held in place (owner seeds 2 and 3 after step 8b, the dog 3 m and 13 m off)
+      { label: "human stall under 2 s while walking", check: (R, rows) => { const end = R.find((r) => r.t > 6.5 && r.task !== "wander")?.t ?? Infinity; return stallSeconds(rows, "human", (r) => r.task === "wander" && r.t > 6 && r.t < end) < 2; } },
     ],
   },
   {

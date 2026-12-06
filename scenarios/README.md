@@ -356,7 +356,7 @@ commit in `vendor/lock.json`).
   package's runner reports in its own shape, and the app's metrics run
   in the page.
 - mover: not adopted. `Steerer` is a different passing algorithm from
-  `app/src/sim/passing.js` (a potential field with yields and its own
+  `app/src/sim/passing.js`, removed at step 8b (a potential field with yields and its own
   stall rule against the app's side rule, dog circles and step aside),
   and the capsule `World` would replace Rapier. Either moves every trace
   where the human and the dog meet; the app keeps its own.
@@ -648,3 +648,28 @@ mover call (kneeling for a pet, watching) and the dog is in its fetch
 drop and keep away, yard code unchanged since 7e; the new paths reach a
 state that differs by platform, as nap and nap-long did. Both move to
 the owner set; the cause is not isolated.
+
+Step 8b, 2026-12-05. The dog's heading and its yield to the human are
+@hackbuild/mover's Steerer (mover 0.2.5, agents-views 0.3.8); the
+yard's sim/passing.js is gone and the fence push stays the yard's own.
+A walking dog holds its line and passes him; a standing dog in his
+path, after a greet too, steps aside, sliding along the fence near it.
+Judged on every expectation of the public set over seeds 1 to 6, old
+against new: 144 runs each with no errors, four checks down by one seed
+and seven up (measured). Seeds 7 to 18 on the four that dropped
+(measured): ball back within 20 s 11 to 12, greets on return 11 to 10,
+obeys each cue 11 to 10, memory 12 to 12. Both new greet misses greet
+him a step after he takes up his phone, outside the errand the check
+reads (the weak check noted at 8a). Owner only runs on seeds 1 to 6:
+nap checks up by one seed, the rest equal (measured). corridor-pass
+and parked-in-path pass on every seed; the stills at 8 and 9 s show him
+passing beside the dog. Every golden was recorded again on agents-views
+0.3.8 (neural-legacy stays on its legacy build). corridor-pass's stall
+check now reads the scripted walk up to his first other task: on owner
+seeds 2 and 3 a wander he started himself at 19 s and 38.5 s began with
+his stand up, held in place, with the dog 3 m and 13 m off (measured).
+Every old and new corridor golden passes it. Failing after recording,
+each at its default seed only: stroll-squirrel (owner two checks,
+public one), nap-toggle, public fetch-walkoff, reunion-errand and
+cue-canned, owner fetch-walkoff seed 21. nap-long, phone-nudge-late and
+stroll-follow seed 21 pass again.
