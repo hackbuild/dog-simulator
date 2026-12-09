@@ -49,12 +49,29 @@ export class Gait {
      */
     nominal(x: number, z: number, yaw: number): Float64Array;
     phase(): number;
+    /**
+     * Stands with the feet at `x z` per leg, every foot planted.
+     */
+    placeFeet(xz: Float64Array): void;
     reset(x: number, z: number, yaw: number): void;
     /**
      * Per leg posture offsets, `x z` per leg in the body frame.
      */
     setOffsets(xz: Float64Array): void;
     setPaceBias(bias: number): void;
+    /**
+     * Step tuning in meters and seconds; `smoothstep` 1 eases swings by
+     * smoothstep instead of minimum jerk.
+     */
+    setParams(relift: number, step_time: number, step_threshold: number, clearance_scale: number, smoothstep: boolean): void;
+    /**
+     * Froude numbers at which walk gives way to pace, to trot and to canter.
+     */
+    setThresholds(pace: number, trot: number, canter: number): void;
+    /**
+     * The caller's gait mix, one weight per table; empty lets speed choose.
+     */
+    setWeights(w: Float64Array): void;
     standing(): boolean;
     /**
      * Advances one frame; returns a bit per leg that touched down.
@@ -128,9 +145,13 @@ export interface InitOutput {
     readonly gait_new: (a: number, b: number, c: number, d: number) => number;
     readonly gait_nominal: (a: number, b: number, c: number, d: number) => [number, number];
     readonly gait_phase: (a: number) => number;
+    readonly gait_placeFeet: (a: number, b: number, c: number) => void;
     readonly gait_reset: (a: number, b: number, c: number, d: number) => void;
     readonly gait_setOffsets: (a: number, b: number, c: number) => void;
     readonly gait_setPaceBias: (a: number, b: number) => void;
+    readonly gait_setParams: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+    readonly gait_setThresholds: (a: number, b: number, c: number, d: number) => void;
+    readonly gait_setWeights: (a: number, b: number, c: number) => void;
     readonly gait_standing: (a: number) => number;
     readonly gait_update: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
     readonly gait_weights: (a: number) => [number, number];

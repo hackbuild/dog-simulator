@@ -100,6 +100,27 @@ export declare class PhaseEstimator {
 }
 /** The motor state of a procedural gait frame. */
 export declare function motorStateOf(s: GaitState): MotorState;
+/** Step tuning; the defaults scale with leg length from a leg about 0.4 m long. */
+export interface GaitParams {
+    /** A stance foot left this far behind its spot lifts at once, meters. */
+    relift: number;
+    /** Standing step duration, seconds. */
+    stepTime: number;
+    /** A standing foot this far off its spot steps back, meters. */
+    stepThreshold: number;
+    /** Swing and step height scale. */
+    clearanceScale: number;
+    /** Ease swings by smoothstep instead of minimum jerk. */
+    smoothstep: boolean;
+}
+/** The default step tuning for a leg `legLength` meters long. */
+export declare function gaitParamsFor(legLength: number): GaitParams;
+/** Froude numbers at which walk gives way to pace, to trot and to canter. */
+export interface FroudeThresholds {
+    pace: number;
+    trot: number;
+    canter: number;
+}
 /** The leg oscillator for a quadruped (LF RF LH RH). */
 export declare class QuadrupedGait {
     readonly legs: readonly LegSpec[];
@@ -110,7 +131,26 @@ export declare class QuadrupedGait {
         ground?: Ground;
         rng: Rng;
         paceBias?: number;
+        params?: Partial<GaitParams>;
+        thresholds?: FroudeThresholds;
     });
+    private tuning;
+    /** A copy of the step tuning in use; change it with `setParams`. */
+    get params(): Readonly<GaitParams>;
+    /** Changes part of the step tuning. A step time of 1 ms or less counts as 1 ms. */
+    setParams(p: Partial<GaitParams>): void;
+    /** Chance of pacing instead of trotting each time the pace band is entered. */
+    setPaceBias(bias: number): void;
+    setThresholds(t: FroudeThresholds): void;
+    /**
+     * The caller's gait mix, one weight per table in `GAIT_NAMES` order, in
+     * place of the Froude choice; `null` lets speed choose again. Negative
+     * and non finite entries count as 0 and the rest are scaled to sum to 1;
+     * a mix with nothing left keeps the speed choice.
+     */
+    setWeights(weights: readonly number[] | null): void;
+    /** Stands with the feet at world `x z` per leg, as another source left them, every foot planted. */
+    placeFeet(feet: readonly (readonly [number, number])[]): void;
     reset(x: number, z: number, yaw: number): void;
     /** World nominal foot spots for a body pose. */
     nominal(x: number, z: number, yaw: number): [number, number][];

@@ -185,6 +185,15 @@ export class Gait {
         return ret;
     }
     /**
+     * Stands with the feet at `x z` per leg, every foot planted.
+     * @param {Float64Array} xz
+     */
+    placeFeet(xz) {
+        const ptr0 = passArrayF64ToWasm0(xz, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.gait_placeFeet(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
      * @param {number} x
      * @param {number} z
      * @param {number} yaw
@@ -206,6 +215,36 @@ export class Gait {
      */
     setPaceBias(bias) {
         wasm.gait_setPaceBias(this.__wbg_ptr, bias);
+    }
+    /**
+     * Step tuning in meters and seconds; `smoothstep` 1 eases swings by
+     * smoothstep instead of minimum jerk.
+     * @param {number} relift
+     * @param {number} step_time
+     * @param {number} step_threshold
+     * @param {number} clearance_scale
+     * @param {boolean} smoothstep
+     */
+    setParams(relift, step_time, step_threshold, clearance_scale, smoothstep) {
+        wasm.gait_setParams(this.__wbg_ptr, relift, step_time, step_threshold, clearance_scale, smoothstep);
+    }
+    /**
+     * Froude numbers at which walk gives way to pace, to trot and to canter.
+     * @param {number} pace
+     * @param {number} trot
+     * @param {number} canter
+     */
+    setThresholds(pace, trot, canter) {
+        wasm.gait_setThresholds(this.__wbg_ptr, pace, trot, canter);
+    }
+    /**
+     * The caller's gait mix, one weight per table; empty lets speed choose.
+     * @param {Float64Array} w
+     */
+    setWeights(w) {
+        const ptr0 = passArrayF64ToWasm0(w, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.gait_setWeights(this.__wbg_ptr, ptr0, len0);
     }
     /**
      * @returns {boolean}

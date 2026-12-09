@@ -56,6 +56,11 @@ export function motorStateOf(s) {
         contacts: s.feet.map((f) => f.stance),
     };
 }
+/** The default step tuning for a leg `legLength` meters long. */
+export function gaitParamsFor(legLength) {
+    const k = legLength / 0.4;
+    return { relift: 0.55 * k, stepTime: 0.26, stepThreshold: 0.06 * k, clearanceScale: k, smoothstep: false };
+}
 const seedOf = (rng) => Math.floor(rng() * 4294967296) >>> 0;
 /** The leg oscillator for a quadruped (LF RF LH RH). */
 export class QuadrupedGait {
@@ -71,6 +76,41 @@ export class QuadrupedGait {
         this.core = new wasm.Gait(Float64Array.from(legs.flatMap((l) => [l.x, l.z, l.toe, l.front ? 1 : 0])), legLength, seedOf(opts.rng));
         if (opts.paceBias !== undefined)
             this.core.setPaceBias(opts.paceBias);
+        this.tuning = gaitParamsFor(legLength);
+        if (opts.params)
+            this.setParams(opts.params);
+        if (opts.thresholds)
+            this.setThresholds(opts.thresholds);
+    }
+    tuning;
+    /** A copy of the step tuning in use; change it with `setParams`. */
+    get params() {
+        return { ...this.tuning };
+    }
+    /** Changes part of the step tuning. A step time of 1 ms or less counts as 1 ms. */
+    setParams(p) {
+        const q = (this.tuning = { ...this.tuning, ...p });
+        this.core.setParams(q.relift, q.stepTime, q.stepThreshold, q.clearanceScale, q.smoothstep);
+    }
+    /** Chance of pacing instead of trotting each time the pace band is entered. */
+    setPaceBias(bias) {
+        this.core.setPaceBias(bias);
+    }
+    setThresholds(t) {
+        this.core.setThresholds(t.pace, t.trot, t.canter);
+    }
+    /**
+     * The caller's gait mix, one weight per table in `GAIT_NAMES` order, in
+     * place of the Froude choice; `null` lets speed choose again. Negative
+     * and non finite entries count as 0 and the rest are scaled to sum to 1;
+     * a mix with nothing left keeps the speed choice.
+     */
+    setWeights(weights) {
+        this.core.setWeights(Float64Array.from(weights ?? []));
+    }
+    /** Stands with the feet at world `x z` per leg, as another source left them, every foot planted. */
+    placeFeet(feet) {
+        this.core.placeFeet(Float64Array.from(feet.flat()));
     }
     reset(x, z, yaw) {
         this.core.reset(x, z, yaw);

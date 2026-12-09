@@ -10,6 +10,13 @@ const place = (who, x, z, yaw) =>
   who === "dog"
     ? `h.dog.pos.set(${x}, h.dog.pos.y, ${z}); h.dog.yaw = ${yaw};`
     : `h.HUM.pos.set(${x}, h.HUM.pos.y, ${z}); h.HUM.yaw = ${yaw};`;
+// probe frames of a gait scenario where gait k (walk 0, pace 1, trot 2) has held 90 percent of the
+// mix for half a second (15 frames at 30 a second; the leg phases settle after a change) and the
+// dog moves faster than vMin m/s: [standing, stance bits LF RF LH RH, mix, speed]
+const gaitFrames = (probes, k, vMin) => {
+  let held = 0;
+  return probes.map(([, p]) => p).filter((p) => { held = !p[0] && p[2][k] >= 0.9 && p[3] > vMin ? held + 1 : 0; return held > 15; });
+};
 // a side view framing the dog and the human
 export const sideShot = `h.setCam(1); const D = h.dog.pos, H = h.HUM.pos; const mx = (D.x + H.x) / 2, mz = (D.z + H.z) / 2, s = Math.max(4, Math.hypot(D.x - H.x, D.z - H.z) * 1.2 + 2.5); h.controls.target.set(mx, 0.6, mz); h.camera.position.set(mx + s * 0.8, 2.4, mz + s * 0.6); h.controls.update();`;
 
@@ -71,6 +78,20 @@ export const SCENARIOS = [
     expect: [
       { label: "the dog picks the ball up", check: (R) => R.some((r) => r.held === 1) },
       { label: "the ball comes back within 1.5 m of the human", check: (R) => { const i = R.findIndex((r) => r.held === 1); return i >= 0 && R.slice(i).some((r) => r.held === 0 && r.cur === "fetch" && dist(r.ballX, r.ballZ, r.humX, r.humZ) < 1.5); } },
+    ],
+  },
+  {
+    // the footfalls against the gait tables (roadmap step 9): two chases and a stroll, each leg's
+    // stance and the gait mix read 30 times a second, judged once a gait has held half a second.
+    // Trot pairs the diagonals (LF with RH, RF with LH); the walk keeps each foot down about 64
+    // percent of the stride (duty 0.64, the table). Seeds 1 to 6, measured 2026-12-06: trot 39 to
+    // 516 settled frames, 94 to 99 percent diagonal; walk 19 to 58 frames, down 0.63 to 0.66
+    name: "gait-footfalls", seed: 1, seconds: 60,
+    actions: [{ at: 2, js: "h.throwBall();" }, { at: 16, js: "h.throwBall();" }, { at: 30, js: "h.startTask('stroll', {}, 'scenario: stroll');" }],
+    probes: [{ every: 1 / 30, js: "[h.dog.standing ? 1 : 0, h.dog.legs.map((l) => (l.stance ? 1 : 0)).join(''), h.dog.gaitW.map((w) => Math.round(w * 100) / 100), Math.round(h.dog.v * 100) / 100]" }],
+    expect: [
+      { label: "trotting, once settled, the diagonal pairs are down and up together on 90 percent of frames", check: (R, rows, probes) => { const f = gaitFrames(probes, 2, 0.2); return f.length >= 30 && f.filter(([, c]) => c[0] === c[3] && c[1] === c[2]).length / f.length >= 0.9; } },
+      { label: "walking, each foot is down 55 to 75 percent of the time", check: (R, rows, probes) => { const f = gaitFrames(probes, 0, 0.05); if (f.length < 15) return false; const down = f.reduce((a, [, c]) => a + [...c].filter((x) => x === "1").length, 0) / (4 * f.length); return down > 0.55 && down < 0.75; } },
     ],
   },
   {
@@ -196,6 +217,18 @@ export const SCENARIOS = [
     expect: [
       { label: "with the squirrel free: outside chases the dog stays within 3 m for 80 percent of the walk", check: (R) => { const w = R.filter((r) => r.task === "stroll" && r.cur !== "chase"); return w.length > 0 && w.filter((r) => dist(r.dogX, r.dogZ, r.humX, r.humZ) < 3).length / w.length >= 0.8; } },
       { label: "the dog chases on the walk and after each chase is back within 3 m inside 6 s", check: (R) => backAfterChase(R, 6) },
+    ],
+  },
+  {
+    // a posed dog's feet slide to the posed spots and stay planted (roadmap step 9: the gait
+    // library would step them one by one, a print and a scent mark each): sit then down on cue,
+    // stance and the pose read 30 times a second
+    name: "pose-feet", seed: 10, seconds: 25,
+    actions: [{ at: 0, js: place("human", 0, -1.5, 0) + place("dog", 0, 0.5, Math.PI) }, { at: 1, js: "h.brain.cue('sit');" }, { at: 5, js: "h.brain.cue('sit');" }, { at: 10, js: "h.brain.cue('down');" }],
+    probes: [{ every: 1 / 30, js: "[h.dog.standing ? 1 : 0, h.dog.legs.map((l) => (l.stance ? 1 : 0)).join(''), Math.round((h.dog.posture.sit + h.dog.posture.down + h.dog.posture.bow + h.dog.posture.reach) * 100) / 100]" }],
+    expect: [
+      { label: "the dog holds a pose standing for a second or more", check: (R, rows, probes) => probes.filter(([, p]) => p[0] && p[2] > 0.5).length >= 30 },
+      { label: "standing posed, all four feet stay down (from 1 s, after the feet settle from the placing)", check: (R, rows, probes) => probes.slice(30).every(([, p]) => !(p[0] && p[2] > 0.05) || p[1] === "1111") },
     ],
   },
   {

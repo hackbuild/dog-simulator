@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as HMN from '@hackbuild/motion-net';
 import * as HGAIT from '@hackbuild/gait';
+import { wasmBytes as GAIT_WASM } from '@hackbuild/gait/inline';
 import * as HORG from '@hackbuild/organic';
 import * as HTUNE from '@hackbuild/tunables';
 import * as HSENSE from '@hackbuild/senses';
@@ -694,7 +695,7 @@ function setupDog(gltf, label) {
     dog.legs.push(Object.assign({}, L, b, {
       l1: A.distanceTo(B), l2: B.distanceTo(C), pawL, pole,
       nom: V3(T.x, 0, T.z), toeH: Math.max(T.y, 0.005), hipL: A.clone(),
-      foot: V3(), lift: V3(), land: V3(), stance: true, swingS: 0, ph: 0, step: null, trail: []
+      foot: V3(), stance: true, swingS: 0, ph: 0, trail: []
     }));
   }
   dog.frontZ = (dog.legs[0].nom.z + dog.legs[1].nom.z) / 2; dog.rearZ = (dog.legs[2].nom.z + dog.legs[3].nom.z) / 2;
@@ -726,14 +727,11 @@ function resetPose() { for (const [b, r] of dog.rest) { b.position.copy(r.p); b.
 
 
 // ---- yard/dog/body.js
-// gait tables, order LF RF LH RH (Hildebrand style phase offsets). Pace pairs same side legs, canter is three beat.
-const GAITS = [
-  { name: 'walk', off: [0.25, 0.75, 0.0, 0.5], duty: 0.64, clr: 0.045 },
-  { name: 'pace', off: [0.0, 0.5, 0.0, 0.5], duty: 0.5, clr: 0.055 },
-  { name: 'trot', off: [0.0, 0.5, 0.5, 0.0], duty: 0.42, clr: 0.07 },
-  { name: 'canter', off: [0.3, 0.55, 0.0, 0.3], duty: 0.38, clr: 0.08 },
-  { name: 'gallop', off: [0.62, 0.5, 0.0, 0.12], duty: 0.32, clr: 0.09 }
-];
+// the gait: @hackbuild/gait's leg oscillator (roadmap step 9). Its footfall tables, order LF RF LH
+// RH (Hildebrand style phase offsets; pace pairs same side legs, canter is three beat), name the
+// gaits for the instruments and the network's gait ring
+HGAIT.loadSync(GAIT_WASM());
+const GAITS = HGAIT.quadrupedTables().map(t => ({ name: t.name, off: t.offsets, duty: t.duty }));
 const ikA = V3(), ikB = V3(), ikC = V3(), ikT = V3();
 function rotateBoneWorld(bone, qd) {
   bone.getWorldQuaternion(tmpQ[0]); tmpQ[0].premultiply(qd);
@@ -781,83 +779,40 @@ prints.count = 0; prints.renderOrder = 1; scene.add(prints); let printI = 0;
 function addPrint(p, yaw) { if (!$('prints').checked) return; const o = tmpObj; o.position.set(p.x, H(p.x, p.z) + 0.006, p.z); o.rotation.set(-Math.PI / 2, 0, -yaw); o.scale.set(1, 1.3, 1); o.updateMatrix(); prints.setMatrixAt(printI, o.matrix); printI = (printI + 1) % 240; prints.count = Math.min(prints.count + 1, 240); prints.instanceMatrix.needsUpdate = true; if (typeof trailDeposit === 'function') trailDeposit(p.x, p.z, 0.25, 'dog'); }
 const tmpObj = new THREE.Object3D();
 
-// gait mix from the Froude number Fr = v^2 / (g l): dogs walk below about 0.5 and trot up to about 3 (Andrada 2023).
-// A 10 percent dead band on Fr gives hysteresis, so the dog does not flicker between gaits near a threshold.
-function gaitWeights(v) {
-  if (!ON('L.organic')) { const wT = ss(0.9, 1.3, v) * (1 - ss(2.6, 3.2, v)), wG = ss(2.6, 3.2, v), wW = 1 - ss(0.9, 1.3, v); return [wW, 0, wT, 0, wG]; }
-  const fr = v * v / (9.81 * dog.legLen);
-  if (fr > dog.frEff * 1.1) dog.frEff = fr / 1.1; else if (fr < dog.frEff / 1.1) dog.frEff = fr * 1.1;
-  const F = dog.frEff, b = (x, t) => ss(t * 0.85, t * 1.15, x);
-  const fP = TV('B.frPace'), fT = TV('B.frTrot'), fC = TV('B.frCanter');
-  if (F > fP && !dog.inBand) { dog.inBand = true; dog.paceOn = RNG() < TV('B.paceBias'); } else if (F < fP * 0.7) dog.inBand = false;
-  const u1 = b(F, fP), u2 = b(F, fT), u3 = b(F, fC), u4 = b(F, fC * 2.6);
-  const mid = u1 * (1 - u3), pace = dog.paceOn ? mid * (1 - u2) : 0;
-  return [1 - u1, pace, mid - pace, u3 * (1 - u4), u3 * u4];
+// the yard's step tuning, written for its own legs (the library scales these by leg length)
+const GAIT_PARAMS = { relift: 0.55, stepTime: 0.26, stepThreshold: 0.06, clearanceScale: 1 };
+function gaitSetup() {
+  if (dog.gait) dog.gait.dispose();
+  dog.gait = new HGAIT.QuadrupedGait(dog.legs.map(l => ({ x: l.nom.x, z: l.nom.z, toe: l.toeH, front: l.front })), dog.legLen, { rng: RNG, ground: H, params: GAIT_PARAMS });
+  dog.gait.placeFeet(dog.legs.map(l => [l.foot.x, l.foot.z]));
+  dog.gaitSmooth = null;
 }
+// with the organic layer off the mix follows speed alone: walk, trot, gallop
+function plainGaitWeights(v) { const wT = ss(0.9, 1.3, v) * (1 - ss(2.6, 3.2, v)), wG = ss(2.6, 3.2, v), wW = 1 - ss(0.9, 1.3, v); return [wW, 0, wT, 0, wG]; }
+// gait mix from the Froude number Fr = v^2 / (g l): dogs walk below about 0.5 and trot up to about
+// 3 (Andrada 2023), with a 10 percent dead band on Fr so the dog does not flicker between gaits
 function gaitUpdate(dt) {
-  const v = Math.abs(dog.v);
-  dog.gaitW = gaitWeights(v);
-  const [wW, wP, wT, wC, wG] = dog.gaitW;
-  const f = wW * (1.05 + 0.9 * Math.min(v, 1.2) + Math.abs(dog.w) * 0.25) + wP * (1.6 + 0.35 * v) + wT * (1.8 + 0.3 * v) + wC * (2.0 + 0.15 * v) + wG * (2.3 + 0.12 * v);
-  let duty = 0, clr = 0; GAITS.forEach((g, i) => { duty += dog.gaitW[i] * g.duty; clr += dog.gaitW[i] * g.clr; });
-  dog.freq = f; dog.duty = duty;
-  const activity = clamp((v + Math.abs(dog.w) * 0.25) / 0.06, 0, 1);
-  const posed = dog.posture.sit + dog.posture.down + dog.posture.bow + dog.posture.reach;
-  if (dog.standing && activity > 0.5 && posed < 0.2) {
-    dog.standing = false;
-    let worst = 0, wi = 0; dog.legs.forEach((l, i) => { const e = l.foot.distanceTo(nomWorld(l, dog.pos, dog.yaw, tmpV[1])); if (e > worst) { worst = e; wi = i; } });
-    const offs = blendOffsets(); dog.phase = frac(duty + 0.01 - offs[wi]);
-    dog.legs.forEach((l, i) => { l.ph = frac(dog.phase + offs[i]); l.stance = l.ph < duty; if (!l.stance) { l.lift.copy(l.foot); } l.step = null; });
-  } else if (!dog.standing && activity < 0.08) {
-    if (dog.legs.every(l => l.stance)) dog.standing = true;
+  const G = dog.gait, P = dog.posture, smooth = !ON('L.springs');
+  if (smooth !== dog.gaitSmooth) { G.setParams({ smoothstep: smooth }); dog.gaitSmooth = smooth; }
+  G.setThresholds({ pace: TV('B.frPace'), trot: TV('B.frTrot'), canter: TV('B.frCanter') }); G.setPaceBias(TV('B.paceBias'));
+  G.setWeights(ON('L.organic') ? null : plainGaitWeights(Math.abs(dog.v)));
+  if (dog.postureOff) G.setOffsets(dog.legs.map(l => { const o = dog.postureOff[l.id]; return [o.x, o.z]; }));
+  const s = G.update(dt, { x: dog.pos.x, z: dog.pos.z, yaw: dog.yaw }, { speed: dog.v, turnRate: dog.w, posture: { sit: P.sit, down: P.down, bow: P.bow, reach: P.reach } });
+  dog.gaitState = s; dog.gaitW = GAITS.map(g => s.weights[g.name]); dog.freq = s.frequency; dog.duty = s.duty; dog.standing = s.standing; dog.phase = s.phase;
+  // standing in a pose, the planted feet slide to the posed spots (the library would step them, a
+  // print and a scent mark each): the yard eases them and plants the gait there
+  if (s.standing && P.sit + P.down + P.bow + P.reach > 0.05) {
+    const k = 1 - Math.exp(-dt * 5);
+    dog.legs.forEach(l => { const n = nomWorld(l, dog.pos, dog.yaw, tmpV[3]); l.foot.lerp(n, k); l.foot.y = H(l.foot.x, l.foot.z) + l.toeH; l.stance = true; l.swingS = 0; });
+    G.placeFeet(dog.legs.map(l => [l.foot.x, l.foot.z]));
+    dog.legs.forEach((l, i) => { l.ph = s.legPhases[i]; s.feet[i].stance = true; });
+    logFeet(dt); return;
   }
-  const offs = blendOffsets();
-  if (!dog.standing) {
-    dog.phase = frac(dog.phase + f * dt);
-    const vw = V3(Math.sin(dog.yaw) * dog.v, 0, Math.cos(dog.yaw) * dog.v);
-    dog.legs.forEach((l, i) => {
-      const target = frac(dog.phase + offs[i]);
-      l.ph = frac(l.ph + f * dt + 4 * dt * wrapH(target - l.ph) / 1);
-      const inStance = l.ph < duty;
-      if (l.stance && !inStance) { l.stance = false; l.lift.copy(l.foot); }
-      if (!l.stance && inStance) { l.stance = true; l.foot.copy(l.land); l.foot.y = H(l.foot.x, l.foot.z) + l.toeH; addPrint(l.foot, dog.yaw); }
-      if (!l.stance) {
-        const s = clamp((l.ph - duty) / (1 - duty), 0, 1);
-        const tr = (1 - s) * (1 - duty) / Math.max(f, 0.5);
-        const P = tmpV[2].copy(dog.pos).addScaledVector(vw, tr);
-        const Y = dog.yaw + dog.w * tr;
-        nomWorld(l, P, Y, l.land); l.land.addScaledVector(vw, duty / Math.max(f, 0.5) * 0.5);
-        l.land.y = H(l.land.x, l.land.z) + l.toeH;
-        const e = ON('L.springs') ? ORG.mj(s) : s * s * (3 - 2 * s);
-        l.foot.x = lerp(l.lift.x, l.land.x, e); l.foot.z = lerp(l.lift.z, l.land.z, e);
-        l.foot.y = H(l.foot.x, l.foot.z) + l.toeH + clr * (l.front ? 1.15 : 1) * Math.sin(Math.PI * s) * (0.6 + 0.4 * clamp(v, 0, 1.5));
-        l.swingS = s;
-      }
-    });
-  } else {
-    const swinging = dog.legs.find(l => l.step);
-    dog.legs.forEach(l => {
-      const n = nomWorld(l, dog.pos, dog.yaw, tmpV[3]);
-      if (l.step) {
-        l.step.t += dt / 0.26; const s = clamp(l.step.t, 0, 1), e = ON('L.springs') ? ORG.mj(s) : s * s * (3 - 2 * s);
-        l.foot.x = lerp(l.step.a.x, n.x, e); l.foot.z = lerp(l.step.a.z, n.z, e); l.foot.y = H(l.foot.x, l.foot.z) + l.toeH + 0.05 * Math.sin(Math.PI * s);
-        l.stance = false; if (s >= 1) { l.step = null; l.stance = true; addPrint(l.foot, dog.yaw); }
-      } else if (posed > 0.05) {
-        l.foot.lerp(n, 1 - Math.exp(-dt * 5)); l.foot.y = H(l.foot.x, l.foot.z) + l.toeH; l.stance = true;
-      } else if (!swinging && l.foot.distanceTo(n) > 0.06) {
-        l.step = { t: 0, a: l.foot.clone() };
-      } else { l.stance = true; l.foot.y = H(l.foot.x, l.foot.z) + l.toeH; }
-    });
-  }
-  if (!dog.standing) for (const l of dog.legs) if (l.stance) { const n = nomWorld(l, dog.pos, dog.yaw, tmpV[4]); if (Math.hypot(n.x - l.foot.x, n.z - l.foot.z) > 0.55) { l.stance = false; l.ph = duty + 0.01; l.lift.copy(l.foot); } }
+  dog.legs.forEach((l, i) => { const f = s.feet[i]; l.foot.set(f.x, f.y, f.z); l.stance = f.stance; l.ph = s.legPhases[i]; l.swingS = f.swing; });
+  for (const i of s.touchdowns) addPrint(dog.legs[i].foot, dog.yaw);
   logFeet(dt);
 }
 function logFeet(dt) { footTimer += dt; if (footTimer > 1 / 30) { footTimer = 0; footLog.push(dog.legs.map(l => l.stance)); if (footLog.length > 120) footLog.shift(); } }
-function blendOffsets() {
-  const out = [0, 0, 0, 0];
-  for (let i = 0; i < 4; i++) { let cx = 0, sy = 0; GAITS.forEach((g, k) => { cx += dog.gaitW[k] * Math.cos(2 * Math.PI * g.off[i]); sy += dog.gaitW[k] * Math.sin(2 * Math.PI * g.off[i]); }); out[i] = frac(Math.atan2(sy, cx) / (2 * Math.PI)); }
-  return out;
-}
 // neural or procedural body this frame: the switch is inertialized, so neither side pops
 function nnWanted() { return ON('L.neural') && NG.ready && dog.ready && dog.org && now >= NG.holdUntil && !(dog.postureT.bow > 0.5 || dog.posture.bow > 0.15 || dog.pawLift > 0.02 || (brain && brain.cur === 'shake')); }
 function locomotion(dt) {
@@ -868,7 +823,7 @@ function locomotion(dt) {
     NG.enter(Math.max(dog.v, 0) / TV('B.nnSpeed'));
     NG.active = true; dog.org.inert.capture(); dog.org.src = 'nn'; nnSeedFeet();
   } else if (!want && NG.active) {
-    NG.active = false; dog.org.inert.capture(); dog.org.src = 'cpg'; dog.standing = true; dog.legs.forEach(l => { l.stance = true; l.step = null; });
+    NG.active = false; dog.org.inert.capture(); dog.org.src = 'cpg'; dog.standing = true; dog.legs.forEach(l => { l.stance = true; }); dog.gait.placeFeet(dog.legs.map(l => [l.foot.x, l.foot.z]));
   }
   if (!NG.active) { integrate(dt); gaitUpdate(dt); return; }
   // the network takes the same motor's speed (in its own meters) and turn rate
@@ -885,12 +840,10 @@ function locomotion(dt) {
 // one motor state for both sources (@hackbuild/gait MotorState): the network's comes from the
 // host's phase estimator (touchdown to touchdown timing of a reference leg), the pattern
 // generator's from its own oscillator; diagnostics read this and show the source label
-const cpgMotor = { source: 'procedural', phase: 0, duty: 0, strideFrequency: 0, contacts: [true, true, true, true] };
+const STAND_MOTOR = { source: 'procedural', phase: 0, duty: 0, strideFrequency: 0, contacts: [true, true, true, true] };
 function motorState() {
   if (NG.active) return NG.gait.motorState();
-  cpgMotor.phase = dog.legs.length ? dog.legs[0].ph : 0; cpgMotor.duty = dog.duty; cpgMotor.strideFrequency = dog.standing ? 0 : dog.freq;
-  dog.legs.forEach((l, i) => { cpgMotor.contacts[i] = l.stance; });
-  return cpgMotor;
+  return dog.gaitState ? HGAIT.motorStateOf(dog.gaitState) : STAND_MOTOR;
 }
 // the gait ring while the network drives: each leg at the motor phase plus its table offset for
 // the guidance gait, measured from the reference leg
@@ -931,7 +884,8 @@ function orgSetup() {
     inert: new ORG.PoseInert(['hips', 'spine2', 'spine_03', 'chest', 'neck1', 'head', 'tail1', 'tail3', 'tail_03', 'clavicle.L', 'clavicle.R', 'ear.L_01', 'ear.R_01'].map(n => dog.bones[n]), dog.bones['root']),
     src: 'cpg'
   };
-  dog.frEff = 0; dog.legLen = (dog.legs[2].hipL.y + dog.legs[0].hipL.y) / 2; NR.ok = false;
+  dog.legLen = (dog.legs[2].hipL.y + dog.legs[0].hipL.y) / 2; NR.ok = false;
+  gaitSetup();
 }
 function startShake() { if (!dog.org || dog.org.shake) return; const hz = 4.5 * pw(TV('B.mass') / 30, -0.22); dog.org.shake = { t: 0, hz, dur: rnd(0.8, 1.3) }; }
 function poseDog(dt, t) {
@@ -1164,10 +1118,10 @@ function dogSteerStep(postureBusy, stopD) {
 
 function steer(dt) {
   let vCmd = 0, wCmd = 0, out = null;
-  // the network turns about 0.3 s behind its command, so its heading loops run at half gain
-  const kW = NG.active ? NG.TURN_GAIN : 1;
+  // the locomotion source's heading gain, stop distance and deceleration cap (dog/loco.js)
+  const L = loco(), kW = L.turnGain;
   const postureBusy = dog.posture.sit + dog.posture.down + dog.posture.bow > 0.35;
-  const stopD = NG.active ? Math.max(motor.stopDist, NG.gait.capabilities.minStopDistance) : motor.stopDist; // the network cannot stop on a coin
+  const stopD = Math.max(motor.stopDist, L.minStop);
   if ($('manual').checked) {
     const k = manualKeys; const run = k.shift ? 4.8 : 1.6;
     vCmd = (k.w || k.arrowup ? run : 0) - (k.s || k.arrowdown ? 0.6 : 0);
@@ -1191,8 +1145,8 @@ function steer(dt) {
       const wMax = lerp(3.2, 1.6, ss(1.5, 4.5, dog.v));
       wCmd = clamp(err * 3.2 * kW, -wMax, wMax);
       vCmd = motor.speed * clamp(Math.cos(err) * 1.2, 0, 1) * clamp((dist - stopD) / 0.9 + 0.15, 0, 1);
-      // the network needs room to stop: its speed is held under a constant deceleration profile
-      if (NG.active) vCmd = Math.min(vCmd, Math.sqrt(2 * NG.DECEL * Math.max(dist - stopD, 0)));
+      // a source that needs room to stop holds its speed under a constant deceleration profile
+      if (L.decel) vCmd = Math.min(vCmd, Math.sqrt(2 * L.decel * Math.max(dist - stopD, 0)));
       if (Math.abs(err) > 1.4) vCmd = Math.min(vCmd, 0.35);
       if (dist < 1.1 && Math.abs(err) > 0.5) vCmd = Math.min(vCmd, 0.12);
     }
@@ -1308,7 +1262,7 @@ function nnApply(dt) {
     else l.foot.set(wx, wy, wz);
     const st = g.paws[i].stance;
     if (st && !NR.wasStance[i]) addPrint(l.foot, dog.yaw);
-    NR.wasStance[i] = st; l.stance = st; l.step = null;
+    NR.wasStance[i] = st; l.stance = st;
   });
 }
 // paw tilt about the paw's side axis: the network's paw to site angle against its rest angle
@@ -1416,6 +1370,42 @@ const NG = {
   // the world pushed the root (obstacles, fence): move the host's ground plane with it
   follow(dx, dz) { NR.ox += dx; NR.oz += dz; }
 };
+
+// ---- yard/dog/loco.js
+// the body's locomotion source behind one face (roadmap step 9): the pattern generator
+// (@hackbuild/gait, body.js) or the motion network (@hackbuild/motion-net, neural.js). The brain,
+// the senses and steering read what the source driving the body can do, never which one it is;
+// body.js locomotion switches between them. The pattern generator's values change nothing (a
+// gain of 1, an added pitch of 0)
+const LOCO_CPG = {
+  label: () => 'cpg',
+  // heading loop gain; the closest stop to a goal, m; a goto approach's deceleration cap, m/s^2
+  // (0 for none)
+  turnGain: 1, minStop: 0, decel: 0,
+  // the share of a commanded turn the body makes (a spin counts it), and how much longer the
+  // circling before lying down runs
+  turnShare: 1, circleTime: 1,
+  // a treat or ball this near the body counts as at the mouth, m (below 0: only the mouth's own
+  // reach counts)
+  reach: { treat: -1, ball: -1 },
+  // head pitch added to bring the nose down, rad: eating, taking a treat, grabbing the ball,
+  // sniffing a spot, tracking a trail, and a low smell
+  pitch: { eat: 0, take: 0, grab: 0, sniff: 0, track: 0, low: 0 },
+  // a sit or down is held
+  settled: (kind) => dog.posture[kind] > 0.85,
+};
+// the network turns about 0.3 s behind its command and cannot stop on a coin (neural.js NG), its
+// head rides higher than the procedural one, and it shows a sit or a lie by its guidance label
+const LOCO_NN = {
+  label: () => NG.guidance,
+  turnGain: NG.TURN_GAIN, get minStop() { return NG.gait.capabilities.minStopDistance; }, decel: NG.DECEL,
+  turnShare: 0.8, circleTime: 1.4,
+  reach: { treat: 0.55, ball: 0.5 },
+  pitch: { eat: 0.4, take: 0.4, grab: 0.45, sniff: 0.3, track: 0.25, low: 0.25 },
+  settled: (kind, t) => kind === 'sit' ? NG.guidance === 'Sit' && t > 1.4 : NG.guidance === 'Lie' && t > 1.8,
+};
+/** the locomotion source driving the body now */
+function loco() { return NG.active ? LOCO_NN : LOCO_CPG; }
 
 // ---- yard/dog/head.js
 const headWorld = (local, out = V3()) => dog.bones['head'].localToWorld(out.copy(local));
@@ -1792,7 +1782,7 @@ function sniffRun(B, dt) {
     if (fresh) motor.done = false;
     S.wp = st.mode === 'decide' ? st.waypoint : null;
     motor.mode = 'goto'; motor.target.set(st.waypoint.x, 0, st.waypoint.z); motor.speed = st.speed; motor.stopDist = st.stopDist;
-    dog.head.tPitch = 1.0 - dog.bodyPitch + (NG.active ? 0.3 : 0); dog.head.tYaw = Math.sin(now * 3) * 0.35;
+    dog.head.tPitch = 1.0 - dog.bodyPitch + loco().pitch.sniff; dog.head.tYaw = Math.sin(now * 3) * 0.35;
     if (st.mode === 'trail') B.say(pick(['this way', 'fresh.', 'got the trail']), 1.6);
     return;
   }
@@ -1800,7 +1790,7 @@ function sniffRun(B, dt) {
     S.wp = st.waypoint ? V3(st.waypoint.x, 0, st.waypoint.z) : null;
     if (fresh) { pushOut(S.wp, 0.4); TRACK.setWaypoint(S.wp.x, S.wp.z); motor.done = false; }
     if (S.wp) { motor.mode = 'goto'; motor.target.copy(S.wp); motor.speed = st.speed; motor.stopDist = st.stopDist; }
-    dog.head.tPitch = 0.9 - dog.bodyPitch + (NG.active ? 0.25 : 0); dog.head.tYaw = Math.sin(now * 2.2) * 0.25;
+    dog.head.tPitch = 0.9 - dog.bodyPitch + loco().pitch.track; dog.head.tYaw = Math.sin(now * 2.2) * 0.25;
     if (st.done) { B.done = true; B.sn = null; }
     return;
   }
@@ -1810,7 +1800,7 @@ function sniffRun(B, dt) {
   // nose down on a ground trail, up a little for air scent; small side to side sweeps while sniffing
   const low = gnd > 0.05 || sniff.c < 0.05;
   dog.head.tYaw = Math.sin(now * 2.6) * 0.3 + clamp(lr * 25, -0.3, 0.3); dog.head.tPitch = (low ? 0.95 : 0.35) - dog.bodyPitch; dog.head.tRoll = 0;
-  if (NG.active) dog.head.tPitch += low ? 0.25 : 0;
+  dog.head.tPitch += low ? loco().pitch.low : 0;
   if (RNG() < dt * 0.5) B.say(S.mode === 'surge' ? pick(['getting closer', 'this way', 'sniff sniff']) : pick(['lost it', 'where...', 'sniff sniff']), 1.5);
   if (st.done) { B.done = true; B.sn = null; }
   for (const s of scentSources()) if ((s.id === 'treat' || (s.id === 'bowl' && foodAmt > 0.05)) && Math.hypot(s.x - dog.pos.x, s.z - dog.pos.z) < 0.9) { B.done = true; B.sn = null; }
@@ -2518,14 +2508,14 @@ Object.assign(brain, {
     else if (b === 'eat') {
       const bp = V3(BOWL.x, 0, BOWL.z);
       motor.mode = 'goto'; motor.target.copy(bp); motor.speed = 1.6; motor.stopDist = 0.52; motor.face = bp; motor.ignore = null;
-      if (motor.done && dist2(dog.pos, bp) < 0.6) { P.reach = 1; lookAt(V3(BOWL.x, H(BOWL.x, BOWL.z), BOWL.z)); dog.head.tPitch += Math.sin(now * 9) * 0.08 + (NG.active ? 0.4 : 0); if (foodAmt > 0) { foodAmt = Math.max(0, foodAmt - dt * 0.05); d.hunger = clamp(d.hunger - dt * 0.09, 0, 1); this.v = clamp(this.v + dt * 0.04, -1, 1); } else if (this.t > 4) this.done = true; }
+      if (motor.done && dist2(dog.pos, bp) < 0.6) { P.reach = 1; lookAt(V3(BOWL.x, H(BOWL.x, BOWL.z), BOWL.z)); dog.head.tPitch += Math.sin(now * 9) * 0.08 + loco().pitch.eat; if (foodAmt > 0) { foodAmt = Math.max(0, foodAmt - dt * 0.05); d.hunger = clamp(d.hunger - dt * 0.09, 0, 1); this.v = clamp(this.v + dt * 0.04, -1, 1); } else if (this.t > 4) this.done = true; }
       else lookAt(V3(BOWL.x, 0.1, BOWL.z));
     } else if (b === 'treat') {
       const k = Object.keys(percepts).find(k => k.startsWith('treat') && percepts[k].conf > 0.3); const p = k && percepts[k];
       if (!p || !p.obj || !treats.includes(p.obj)) { this.done = true; return; }
       const tp = bodyPos(p.obj);
       motor.mode = 'goto'; motor.target.copy(tp); motor.speed = 3; motor.stopDist = 0.42; lookAt(tp);
-      if (dist2(headWorld(dog.mouthL, tmpV[1]), tp) < 0.2 || (motor.done && this.t > 1)) { P.reach = 1; if (NG.active) dog.head.tPitch += 0.4; if (dist2(headWorld(dog.mouthL, tmpV[1]), tp) < 0.36 || (NG.active && dist2(dog.pos, tp) < 0.55)) { removeDyn(p.obj); d.hunger = clamp(d.hunger - 0.12, 0, 1); this.v = clamp(this.v + 0.2, -1, 1); this.say('crunch', 1.4); if (this.begStart && now - this.begStart < 12) { this.begRel.ok++; this.begStart = 0; } if (ON('L.learn')) this.reward(0.6, 'treat'); } }
+      if (dist2(headWorld(dog.mouthL, tmpV[1]), tp) < 0.2 || (motor.done && this.t > 1)) { P.reach = 1; dog.head.tPitch += loco().pitch.take; if (dist2(headWorld(dog.mouthL, tmpV[1]), tp) < 0.36 || dist2(dog.pos, tp) < loco().reach.treat) { removeDyn(p.obj); d.hunger = clamp(d.hunger - 0.12, 0, 1); this.v = clamp(this.v + 0.2, -1, 1); this.say('crunch', 1.4); if (this.begStart && now - this.begStart < 12) { this.begRel.ok++; this.begStart = 0; } if (ON('L.learn')) this.reward(0.6, 'treat'); } }
     } else if (b === 'fetch') this.fetch(dt, youP, youHead);
     else if (b === 'chase') {
       const spp = sq.position.clone();
@@ -2605,14 +2595,14 @@ Object.assign(brain, {
   obey(dt, youP, youHead) {
     const c = this.cmd, P = dog.postureT; if (!c) { this.done = true; return; } c.t += dt;
     const finish = (hold = 6) => { if (this.trial && !this.trial.done) { this.trial.done = now; this.trialDone(c.action); this.say(pick(LINES.obey), 1.8); } if (c.t > hold) { this.cmd = null; this.done = true; } };
-    const sitDone = () => NG.active ? (NG.guidance === 'Sit' && this.t > 1.4) : dog.posture.sit > 0.85, downDone = () => NG.active ? (NG.guidance === 'Lie' && this.t > 1.8) : dog.posture.down > 0.85;
+    const sitDone = () => loco().settled('sit', this.t), downDone = () => loco().settled('down', this.t);
     switch (c.action) {
       case 'sit': motor.mode = 'stop'; P.sit = 1; lookAt(youHead); if (sitDone()) finish(7); break;
       case 'down': motor.mode = 'stop'; P.down = 1; lookAt(youHead); if (downDone()) finish(8); break;
       case 'paw': motor.mode = 'stop'; P.sit = 1; lookAt(youHead); if (dog.posture.sit > 0.8) { dog.pawLift = lerp(dog.pawLift, c.t < 4.5 ? 1 : 0, 1 - Math.exp(-dt * 6)); if (dog.pawLift > 0.8) finish(5); } break;
       case 'come': motor.mode = 'goto'; motor.target.copy(youP); motor.speed = 3.2; motor.stopDist = 0.95; motor.face = youP; lookAt(youHead); if (motor.done) { P.sit = 1; if (sitDone() || dog.posture.sit > 0.8) finish(5); } if (c.t > 14) { this.cmd = null; this.done = true; } break;
       case 'stay': motor.mode = 'stop'; P.sit = dog.posture.sit > 0.5 ? 1 : 0; lookAt(youHead); if (c.t > 1.5) finish(11); break;
-      case 'spin': if (!c.spun) { c.spun = 0; } motor.mode = 'turn'; motor.turnRate = 3.4; c.spun += Math.abs(dog.w) * dt * (NG.active ? 0.8 : 1); lookForward(0); if (c.spun > Math.PI * 2) { motor.mode = 'stop'; motor.turnRate = 0; finish(0.6); } if (c.t > 8) { this.cmd = null; this.done = true; } break;
+      case 'spin': if (!c.spun) { c.spun = 0; } motor.mode = 'turn'; motor.turnRate = 3.4; c.spun += Math.abs(dog.w) * dt * loco().turnShare; lookForward(0); if (c.spun > Math.PI * 2) { motor.mode = 'stop'; motor.turnRate = 0; finish(0.6); } if (c.t > 8) { this.cmd = null; this.done = true; } break;
       case 'speak': motor.mode = 'stop'; lookAt(youHead); if (!c.b) { c.b = 1; SIMQ.after(0.3, () => { bark(dog.root.position, 1, 2); dog.head.tPitch -= 0.3; }); } if (c.t > 1.2) finish(2); break;
       case 'fetch': if (ball && !ball.held) { this.cmd = null; this.trial.done = now; this.force('fetch', 3); } else this.cmd = null; this.done = true; break;
       case 'bed': { const bp = V3(BED.x, 0, BED.z); motor.mode = 'goto'; motor.target.copy(bp); motor.speed = 1.8; motor.stopDist = 0.2; if (motor.done) { P.down = 1; if (downDone()) finish(6); } if (c.t > 16) { this.cmd = null; this.done = true; } break; }
@@ -2649,9 +2639,9 @@ Object.assign(brain, {
     const dd = dist2(dog.pos, target);
     motor.mode = 'goto'; motor.target.copy(target); motor.speed = dd > 2.5 ? 4.6 : clamp(dd * 1.3, 0.6, 2.6); motor.stopDist = 0.4; motor.face = target; lookAt(pv && pv.vis ? pv.pos : target);
     const mouth = headWorld(dog.mouthL, tmpV[1]);
-    if (pv && pv.vis && dd < 0.9) { P.reach = 1; if (NG.active) dog.head.tPitch += 0.45; }
+    if (pv && pv.vis && dd < 0.9) { P.reach = 1; dog.head.tPitch += loco().pitch.grab; }
     const hd = Math.hypot(mouth.x - bp.x, mouth.z - bp.z);
-    if ((hd < 0.3 || (NG.active && dd < 0.5)) && bp.y < mouth.y + 0.1 && bodyVel(ball).length() < 2.2) { setHeld(ball, true); this.grabT = now; this.v = clamp(this.v + 0.2, -1, 1); this.a = clamp(this.a + 0.1, 0, 1); }
+    if ((hd < 0.3 || dd < loco().reach.ball) && bp.y < mouth.y + 0.1 && bodyVel(ball).length() < 2.2) { setHeld(ball, true); this.grabT = now; this.v = clamp(this.v + 0.2, -1, 1); this.a = clamp(this.a + 0.1, 0, 1); }
   }
 });
 // play bow: about 2.25 s, given when the partner is looking, after a lull, then a run away invitation (Byosiere, Espinosa and Smuts 2016)
@@ -2687,7 +2677,7 @@ function sleepRun(B, dt) {
     B.sub = 'goto'; B.stage = 'goto'; B.subT = 0;
   }
   if (B.sub === 'goto') { motor.mode = 'goto'; motor.target.copy(B.spot); motor.speed = 1.1; motor.stopDist = 0.25; lookForward(0.2); if (motor.done) { B.sub = 'circle'; B.subT = 0; B.turns = RNG() < 0.4 ? (RNG() < 0.19 ? 2 : 1) : 0; } return; }
-  if (B.sub === 'circle') { motor.mode = B.turns ? 'turn' : 'stop'; motor.turnRate = 2.2; B.subT += dt; lookForward(0.3); if (B.subT > B.turns * 2.9 * (NG.active ? 1.4 : 1) + 0.3) { if (ball && ball.held) setHeld(ball, false); B.sub = 'lie'; sleepShape(); SLEEP.lieDownWith(RNG, now - B.negT < 120); B.stage = SLEEP.stage; } return; }
+  if (B.sub === 'circle') { motor.mode = B.turns ? 'turn' : 'stop'; motor.turnRate = 2.2; B.subT += dt; lookForward(0.3); if (B.subT > B.turns * 2.9 * loco().circleTime + 0.3) { if (ball && ball.held) setHeld(ball, false); B.sub = 'lie'; sleepShape(); SLEEP.lieDownWith(RNG, now - B.negT < 120); B.stage = SLEEP.stage; } return; }
   motor.mode = 'stop'; P.down = 1;
   const neg = now - B.negT < 180; // after a bad experience: faster onset, more REM (Kis 2017)
   // each stage poses the dog with the time it will have reached, then the library's machine steps

@@ -703,3 +703,22 @@ checks that fail are the ones listed at step 8b (measured). The dog's eye pixels
 on CI, Metal here), so its saliency map does; attention snaps to
 discrete targets and no sim value followed in these runs (measured),
 left open for the gpu saliency work in step 10.
+
+Step 9, 2026-12-08. The dog walks on @hackbuild/gait 0.1.5 (agents-views
+0.3.10): the library's oscillator, tables and standing steps with the
+yard's tuning, and the yard's own feet slide while it stands posed, as
+before. The brain, senses and steering read the mover through one
+descriptor (yard dog/loco.js); on the build before that change all 30
+public runs replay identical (measured). Two new public scenarios:
+gait-footfalls, two chases and a stroll with stance read 30 times a
+second (trot diagonals together on 94 to 99 percent of settled frames,
+walk feet down 0.63 to 0.66 of the time against the table's 0.64,
+seeds 1 to 6, measured), and pose-feet, all four feet planted while
+posed, which fails on the library's standing steps (measured, the
+build before the slide). Judged on seeds 1 to 6 of the public set, old
+against new: 168 runs each with no errors, 210 of 234 old checks
+passed against 213; seeds 7 to 18 on the eight checks that moved, 105
+of 132 against 102 (measured). Over 18 seeds the one check still lower
+is stroll-follow with the squirrel held off, 13 of 18 against 16 of 18
+(measured), watched. Goldens recorded again; the pace or trot draw now
+comes from the library's stream, so every trace differs from step 8b.
